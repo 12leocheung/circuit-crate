@@ -25,8 +25,9 @@ jobs:
         run: |
           if [ ! -f src/main.tsx ]; then
             cat bootstrap/site.b64.part* > "$RUNNER_TEMP/site.b64"
-            # Fix one mistyped character in bootstrap/site.b64.part10.
+            # Fix two mistyped characters in bootstrap/site.b64.part10.
             sed -i 's/ASvSny4tTfYUTPMNIQQh/ASvSny4jTfYUTPMNIQQh/' "$RUNNER_TEMP/site.b64"
+            sed -i 's/BvW5dDGXIxEp7LIi4/BvG5dDGXIxEp7LIi4/' "$RUNNER_TEMP/site.b64"
             base64 -d "$RUNNER_TEMP/site.b64" > "$RUNNER_TEMP/site.tar.xz"
             echo "d5c046f53cb158a0aa581072462b536f99cb89216680c4d6697aa29239dcbe28  $RUNNER_TEMP/site.tar.xz" | sha256sum -c -
             tar -xJf "$RUNNER_TEMP/site.tar.xz"
