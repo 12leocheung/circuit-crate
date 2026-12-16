@@ -3,6 +3,7 @@ import type {
   DailyQuestState,
   DailyState,
   Rarity,
+  SealedOrder,
   SfxName,
   Sound,
   UserProfile,
@@ -11,10 +12,12 @@ import type {
 import {
   LEVEL_UP_SHARDS,
   RARITY_META,
+  canExportWav,
   dayKey,
   hashString,
   levelInfo,
   rarityFor,
+  rarityRank,
   shiftDayKey,
   slugify,
   titleForLevel,
@@ -32,6 +35,12 @@ export const PAID_CRATE_COST = 25;
 export const DAILY_SWEEP_XP = 15;
 export const DAILY_SWEEP_SHARDS = 20;
 
+/** Auditions: the daily listening budget. Each new sound costs one. */
+export const AUDITION_BASE = 20;
+export const AUDITION_LEVEL_BONUS_MAX = 15;
+export const AUDITION_REFILL_COST = 15;
+export const AUDITION_REFILL_AMOUNT = 5;
+
 export const XP_PREVIEW = 5;
 export const XP_SAVE_BASE = 12;
 export const XP_DOWNLOAD = 8;
@@ -45,7 +54,7 @@ export const SHARDS_EXPORT_FIRST = 15;
 /* ------------------------------------------------------------------ */
 
 export type QuestIcon = 'ear' | 'clock' | 'package' | 'download' | 'gift' | 'sparkles';
-export type QuestMetric = 'preview' | 'listen' | 'save' | 'download' | 'mystery';
+export type QuestMetric = 'audition' | 'listen' | 'save' | 'download' | 'mystery';
 
 export interface QuestDef {
   id: string;
@@ -60,16 +69,16 @@ export interface QuestDef {
 
 export const QUEST_DEFS: Record<string, QuestDef> = {
   preview3: {
-    id: 'preview3', title: 'Ear opener', description: 'Preview 3 different sounds.', icon: 'ear',
-    target: 3, xp: 10, shards: 10, metric: 'preview',
+    id: 'preview3', title: 'Ear opener', description: 'Audition 3 new sounds.', icon: 'ear',
+    target: 3, xp: 10, shards: 10, metric: 'audition',
   },
   preview4: {
-    id: 'preview4', title: 'Curious ears', description: 'Preview 4 different sounds.', icon: 'ear',
-    target: 4, xp: 12, shards: 10, metric: 'preview',
+    id: 'preview4', title: 'Curious ears', description: 'Audition 4 new sounds.', icon: 'ear',
+    target: 4, xp: 12, shards: 10, metric: 'audition',
   },
   preview5: {
-    id: 'preview5', title: 'Five-a-day', description: 'Preview 5 different sounds.', icon: 'ear',
-    target: 5, xp: 15, shards: 12, metric: 'preview',
+    id: 'preview5', title: 'Five-a-day', description: 'Audition 5 new sounds.', icon: 'ear',
+    target: 5, xp: 15, shards: 12, metric: 'audition',
   },
   listen30: {
     id: 'listen30', title: 'Deep listen', description: 'Play 30 seconds of previews.', icon: 'clock',
@@ -112,8 +121,8 @@ export function questsForDay(day: string): QuestDef[] {
 
 export function questValue(profile: UserProfile, def: QuestDef): number {
   switch (def.metric) {
-    case 'preview':
-      return profile.daily.listenedIds.length;
+    case 'audition':
+      return profile.daily.auditionsUsed;
     case 'listen':
       return Math.floor(profile.daily.listenSeconds);
     case 'save':
@@ -222,6 +231,101 @@ export function achievementProgress(profile: UserProfile, def: AchievementDef): 
 }
 
 /* ------------------------------------------------------------------ */
+/* Auditions and pack orders                                           */
+/* ------------------------------------------------------------------ */
+
+/** Daily audition pool: 20 to start, +1 per level (up to +15), plus shard refills. */
+export function auditionAllowance(profile: Pick<UserProfile, 'xp' | 'daily'>): number {
+  const levelBonus = Math.min(AUDITION_LEVEL_BONUS_MAX, Math.max(0, levelInfo(profile.xp).level - 1));
+  return AUDITION_BASE + levelBonus + Math.max(0, profile.daily.auditionBonus || 0);
+}
+
+export function auditionsLeft(profile: Pick<UserProfile, 'xp' | 'daily'>): number {
+  return Math.max(0, auditionAllowance(profile) - Math.max(0, profile.daily.auditionsUsed || 0));
+}
+
+/** A sound is revealed once it has been auditioned, opened in a crate, or saved. */
+export function isSoundRevealed(profile: Pick<UserProfile, 'heard' | 'crate'>, soundId: string): boolean {
+  return profile.heard.includes(soundId) || profile.crate.some((item) => item.id === soundId);
+}
+
+/** True when playing this sound will spend an audition (a new, collectible sound). */
+export function needsAudition(
+  profile: Pick<UserProfile, 'heard' | 'crate'>,
+  sound: Pick<Sound, 'id' | 'source' | 'url' | 'filetype'>,
+): boolean {
+  return canExportWav(sound) && !isSoundRevealed(profile, sound.id);
+}
+
+export interface PackOrder {
+  tier: number;
+  title: string;
+  blurb: string;
+  slots: number;
+  families: number;
+  rarePlus: number;
+  xp: number;
+  shards: number;
+}
+
+/** Pack orders are the win goals: build the crate up until it meets the label's brief. */
+export const PACK_ORDERS: PackOrder[] = [
+  {
+    tier: 1, title: 'First Pressing', blurb: 'A tight little pack to prove the sound.',
+    slots: 8, families: 3, rarePlus: 1, xp: 70, shards: 45,
+  },
+  {
+    tier: 2, title: 'Basement Boiler Room', blurb: 'More weight, more range. The floor starts to move.',
+    slots: 18, families: 4, rarePlus: 3, xp: 110, shards: 65,
+  },
+  {
+    tier: 3, title: 'Neon Arcade', blurb: 'Bright, odd and hard to ignore.',
+    slots: 32, families: 5, rarePlus: 6, xp: 160, shards: 90,
+  },
+  {
+    tier: 4, title: 'Main Stage', blurb: 'A pack with enough range to carry a whole set.',
+    slots: 48, families: 6, rarePlus: 10, xp: 230, shards: 130,
+  },
+  {
+    tier: 5, title: 'Circuit Legend', blurb: 'All 64 slots. Seven families. No filler.',
+    slots: 64, families: 7, rarePlus: 16, xp: 350, shards: 200,
+  },
+];
+
+export interface OrderStep {
+  value: number;
+  target: number;
+  complete: boolean;
+  ratio: number;
+}
+
+export interface OrderProgress {
+  order: PackOrder;
+  slots: OrderStep;
+  families: OrderStep;
+  rarePlus: OrderStep;
+  complete: boolean;
+}
+
+function orderStep(raw: number, target: number): OrderStep {
+  const value = Math.min(Math.max(0, raw), target);
+  return { value, target, complete: raw >= target, ratio: target > 0 ? Math.min(1, raw / target) : 1 };
+}
+
+export function currentOrder(profile: Pick<UserProfile, 'orderTier'>): PackOrder | null {
+  return PACK_ORDERS.find((order) => order.tier === profile.orderTier) ?? null;
+}
+
+export function orderProgress(profile: Pick<UserProfile, 'orderTier' | 'crate'>): OrderProgress | null {
+  const order = currentOrder(profile);
+  if (!order) return null;
+  const slots = orderStep(profile.crate.length, order.slots);
+  const families = orderStep(new Set(profile.crate.map((item) => item.vibe)).size, order.families);
+  const rarePlus = orderStep(profile.crate.filter((item) => rarityRank(item.rarity) >= 2).length, order.rarePlus);
+  return { order, slots, families, rarePlus, complete: slots.complete && families.complete && rarePlus.complete };
+}
+
+/* ------------------------------------------------------------------ */
 /* Profile creation and daily state                                    */
 /* ------------------------------------------------------------------ */
 
@@ -237,6 +341,8 @@ function freshDaily(day: string): DailyState {
     crateOpened: false,
     quests: questsForDay(day).map((q) => ({ id: q.id, claimed: false })),
     bonusClaimed: false,
+    auditionsUsed: 0,
+    auditionBonus: 0,
   };
 }
 
@@ -261,6 +367,8 @@ export function createProfile(username: string, now: number = Date.now()): UserP
     achievements: [],
     uiSounds: true,
     onboardingDismissed: false,
+    orderTier: 1,
+    sealedOrders: [],
     stats: {
       previews: 0,
       downloads: 0,
@@ -289,7 +397,24 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     listenedIds: Array.isArray(rawDaily.listenedIds) ? rawDaily.listenedIds : [],
     downloadedIds: Array.isArray(rawDaily.downloadedIds) ? rawDaily.downloadedIds : [],
     quests: Array.isArray(rawDaily.quests) && rawDaily.quests.length ? rawDaily.quests : base.daily.quests,
+    auditionsUsed: Number.isFinite(Number(rawDaily.auditionsUsed)) ? Math.max(0, Math.floor(Number(rawDaily.auditionsUsed))) : 0,
+    auditionBonus: Number.isFinite(Number(rawDaily.auditionBonus)) ? Math.max(0, Math.floor(Number(rawDaily.auditionBonus))) : 0,
   };
+  const sealedOrders: SealedOrder[] = Array.isArray(data.sealedOrders)
+    ? data.sealedOrders.flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const tier = Math.floor(Number((item as SealedOrder).tier));
+        if (!Number.isFinite(tier) || tier < 1) return [];
+        const known = PACK_ORDERS.find((order) => order.tier === tier);
+        return [{
+          tier,
+          title: typeof (item as SealedOrder).title === 'string' ? (item as SealedOrder).title : (known?.title ?? `Order ${tier}`),
+          at: Number.isFinite(Number((item as SealedOrder).at)) ? Number((item as SealedOrder).at) : Date.now(),
+        }];
+      })
+    : [];
+  const rawOrderTier = Math.floor(Number(data.orderTier));
+  const orderTier = Number.isFinite(rawOrderTier) ? Math.max(1, Math.min(PACK_ORDERS.length + 1, rawOrderTier)) : 1;
   const profile: UserProfile = {
     ...base,
     ...data,
@@ -301,6 +426,8 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     longestStreak: Number.isFinite(data.longestStreak) ? Number(data.longestStreak) : 1,
     uiSounds: data.uiSounds !== false,
     onboardingDismissed: data.onboardingDismissed === true,
+    orderTier,
+    sealedOrders,
     crate: Array.isArray(data.crate) ? data.crate : [],
     heard: Array.isArray(data.heard) ? data.heard : [],
     downloadedIds: Array.isArray(data.downloadedIds) ? data.downloadedIds : [],
@@ -378,6 +505,11 @@ export interface CommitResult {
     wasFree?: boolean;
     newItem?: CrateItem;
     bonusAwarded?: boolean;
+    newDiscovery?: boolean;
+    revealedRarity?: Rarity;
+    auditionBonus?: number;
+    orderTier?: number;
+    orderTitle?: string;
   };
   streak?: { changed: boolean; increased: boolean; streak: number };
 }
@@ -455,9 +587,27 @@ function settle(
 /* Actions                                                             */
 /* ------------------------------------------------------------------ */
 
-export function recordPreview(profile: UserProfile, sound: Pick<Sound, 'id'>, day: string = dayKey()): CommitResult {
+/**
+ * Record that a sound started playing. New collectible sounds spend one audition
+ * and reveal their rarity. Replays, streams and crate finds are free.
+ */
+export function recordPreview(
+  profile: UserProfile,
+  sound: Pick<Sound, 'id' | 'source' | 'url' | 'filetype'>,
+  day: string = dayKey(),
+): CommitResult {
   const next = structuredClone(profile);
   ensureDaily(next, day);
+  const known = isSoundRevealed(next, sound.id);
+  const costsAudition = !known && canExportWav(sound);
+  if (costsAudition && auditionsLeft(next) <= 0) {
+    return fail(
+      profile,
+      'auditions',
+      `You are out of auditions for today. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions, or come back tomorrow.`,
+    );
+  }
+  if (costsAudition) next.daily.auditionsUsed += 1;
   next.stats.previews += 1;
   next.daily.listenedCount += 1;
   if (!next.daily.listenedIds.includes(sound.id)) next.daily.listenedIds.push(sound.id);
@@ -465,12 +615,20 @@ export function recordPreview(profile: UserProfile, sound: Pick<Sound, 'id'>, da
     next.daily.listenedIds.splice(0, next.daily.listenedIds.length - 500);
   }
   const rewards: RewardLine[] = [];
-  if (!next.heard.includes(sound.id)) {
+  let revealedRarity: Rarity | undefined;
+  if (!known) {
     next.heard.push(sound.id);
     rewards.push({ xp: XP_PREVIEW, shards: 0, reason: 'New sound discovered' });
+    if (costsAudition) revealedRarity = rarityFor(sound.id);
+  } else if (!next.heard.includes(sound.id)) {
+    // A saved sound from an older version: remember it without charging an audition.
+    next.heard.push(sound.id);
   }
   // No UI sound here: the preview itself is the feedback.
-  return settle(profile, next, rewards, rewards.length ? 'New sound discovered' : '', undefined);
+  return settle(profile, next, rewards, rewards.length ? 'New sound discovered' : '', undefined, {
+    newDiscovery: Boolean(revealedRarity),
+    revealedRarity,
+  });
 }
 
 export function recordListenSeconds(profile: UserProfile, seconds: number, day: string = dayKey()): CommitResult {
@@ -485,6 +643,9 @@ export function recordListenSeconds(profile: UserProfile, seconds: number, day: 
 }
 
 export function saveSound(profile: UserProfile, sound: Sound, day: string = dayKey()): CommitResult {
+  if (!isSoundRevealed(profile, sound.id)) {
+    return fail(profile, 'unheard', 'Audition this sound first. Press play to reveal it, then add it to your crate.');
+  }
   const fit = crateFitError(profile, sound);
   if (fit) return fail(profile, fit.code, fit.message);
 
@@ -612,6 +773,7 @@ export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, want
   next.lastCrateDay = day;
   next.daily.crateOpened = true;
   next.stats.cratesOpened += 1;
+  if (!next.heard.includes(sound.id)) next.heard.push(sound.id);
   if (!next.openedCrateIds.includes(sound.id)) next.openedCrateIds.push(sound.id);
   if (next.openedCrateIds.length > 800) {
     next.openedCrateIds.splice(0, next.openedCrateIds.length - 800);
@@ -620,6 +782,38 @@ export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, want
   return settle(profile, next, rewards, cost > 0 ? 'Mystery Crate opened' : 'Daily crate opened', 'crate', {
     cost,
     wasFree: isFree,
+  });
+}
+
+export function buyAuditions(profile: UserProfile, day: string = dayKey()): CommitResult {
+  const next = structuredClone(profile);
+  ensureDaily(next, day);
+  if (next.shards < AUDITION_REFILL_COST) {
+    return fail(profile, 'shards', `You need ${AUDITION_REFILL_COST} shards to trade for +${AUDITION_REFILL_AMOUNT} auditions.`);
+  }
+  next.shards -= AUDITION_REFILL_COST;
+  next.daily.auditionBonus += AUDITION_REFILL_AMOUNT;
+  return settle(profile, next, [], '', 'reward', {
+    cost: AUDITION_REFILL_COST,
+    auditionBonus: AUDITION_REFILL_AMOUNT,
+  });
+}
+
+export function sealOrder(profile: UserProfile, day: string = dayKey()): CommitResult {
+  const order = currentOrder(profile);
+  if (!order) return fail(profile, 'done', 'Every pack order is already sealed.');
+  const progress = orderProgress(profile);
+  if (!progress || !progress.complete) {
+    return fail(profile, 'incomplete', 'Finish the order checklist before you seal it.');
+  }
+  const next = structuredClone(profile);
+  ensureDaily(next, day);
+  next.orderTier = order.tier + 1;
+  next.sealedOrders = [...next.sealedOrders, { tier: order.tier, title: order.title, at: Date.now() }];
+  const rewards: RewardLine[] = [{ xp: order.xp, shards: order.shards, reason: `Order sealed: ${order.title}` }];
+  return settle(profile, next, rewards, `${order.title} sealed!`, 'quest', {
+    orderTier: order.tier,
+    orderTitle: order.title,
   });
 }
 

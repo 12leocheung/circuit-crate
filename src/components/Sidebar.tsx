@@ -11,6 +11,7 @@ import type { LevelInfo } from '../lib/util';
 import {
   MAX_CRATE_SLOTS,
   MAX_PACK_SECONDS,
+  orderProgress,
   packSecondsUsed,
 } from '../lib/game';
 import { avatarGradient, formatSeconds, initials } from '../lib/util';
@@ -28,6 +29,7 @@ interface SidebarProps {
 export function Sidebar({ profile, level, view, claimableQuests, onNavigate, onLogout }: SidebarProps) {
   const slots = profile.crate.length;
   const seconds = packSecondsUsed(profile);
+  const orderReady = Boolean(orderProgress(profile)?.complete);
   const [gradA, gradB] = avatarGradient(profile.username);
 
   const items: { view: View; label: string; sub: string; icon: typeof Search; badge?: string; alert?: boolean }[] = [
@@ -37,7 +39,8 @@ export function Sidebar({ profile, level, view, claimableQuests, onNavigate, onL
       label: 'Crate',
       sub: 'Build your pack',
       icon: Package,
-      badge: slots > 0 ? `${slots}/${MAX_CRATE_SLOTS}` : undefined,
+      badge: orderReady ? 'Seal!' : slots > 0 ? `${slots}/${MAX_CRATE_SLOTS}` : undefined,
+      alert: orderReady,
     },
     {
       view: 'quests',

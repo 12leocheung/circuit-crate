@@ -1,24 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   CircleHelp,
+  ClipboardList,
   Download,
   ExternalLink,
   FileAudio,
   FolderArchive,
+  Gem,
+  Layers,
   LoaderCircle,
+  Package,
   Pause,
   Play,
+  Sparkles,
+  Stamp,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import type { AudioPlayerApi } from '../hooks/useAudioPlayer';
 import type { GameActions, ToastKind } from '../hooks/useGame';
 import {
   MAX_CRATE_SLOTS,
   MAX_PACK_SECONDS,
+  PACK_ORDERS,
+  orderProgress,
   packSecondsUsed,
+  type OrderStep,
+  type PackOrder,
 } from '../lib/game';
 import {
   PackExportError,
@@ -46,7 +58,7 @@ interface CrateViewProps {
   profile: UserProfile;
   player: AudioPlayerApi;
   downloading: Record<string, boolean>;
-  actions: Pick<GameActions, 'remove' | 'renamePack' | 'recordExport' | 'recordDownloads'>;
+  actions: Pick<GameActions, 'remove' | 'renamePack' | 'recordExport' | 'recordDownloads' | 'sealOrder'>;
   notify: (kind: ToastKind, title: string, detail?: string) => void;
   onGoDig: () => void;
   onPlay: (sound: Sound) => void;
@@ -65,6 +77,27 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+interface SealInfo {
+  tier: number;
+  title: string;
+  xp: number;
+  shards: number;
+  next: PackOrder | null;
+}
+
+function OrderCheck({ label, icon: Icon, step }: { label: string; icon: typeof Package; step: OrderStep }) {
+  return (
+    <div className={`order-check ${step.complete ? 'is-done' : ''}`}>
+      <span className="order-check-icon">{step.complete ? <Check size={15} /> : <Icon size={15} />}</span>
+      <div className="order-check-copy">
+        <span>{label}</span>
+        <strong>{step.value} <small>/ {step.target}</small></strong>
+      </div>
+      <div className="meter"><i style={{ width: `${step.ratio * 100}%` }} /></div>
+    </div>
+  );
+}
+
 export function CrateView({
   profile,
   player,
@@ -78,6 +111,7 @@ export function CrateView({
 }: CrateViewProps) {
   const [exportState, setExportState] = useState<ExportState>({ status: 'idle' });
   const [showHelp, setShowHelp] = useState(false);
+  const [sealInfo, setSealInfo] = useState<SealInfo | null>(null);
   const [nameDraft, setNameDraft] = useState(profile.packName);
   const abortRef = useRef<AbortController | null>(null);
   const exportOpen = exportState.status !== 'idle';
@@ -86,10 +120,10 @@ export function CrateView({
     setNameDraft(profile.packName);
   }, [profile.packName]);
 
-  // Let the app hold level-up popups while the export dialog is on screen.
+  // Let the app hold level-up popups while an export or seal dialog is on screen.
   useEffect(() => {
-    onExportOpenChange(exportOpen);
-  }, [exportOpen, onExportOpenChange]);
+    onExportOpenChange(exportOpen || sealInfo !== null);
+  }, [exportOpen, sealInfo, onExportOpenChange]);
 
   useEffect(() => {
     return () => onExportOpenChange(false);
@@ -105,6 +139,27 @@ export function CrateView({
   const usedSeconds = packSecondsUsed(profile);
   const slotsPercent = Math.min(100, (crate.length / MAX_CRATE_SLOTS) * 100);
   const timePercent = Math.min(100, (usedSeconds / MAX_PACK_SECONDS) * 100);
+  const progress = orderProgress(profile);
+
+  function handleSeal() {
+    if (!progress) return;
+    const order = progress.order;
+    onExportOpenChange(true);
+    const result = actions.sealOrder();
+    if (result.error) {
+      onExportOpenChange(false);
+      notify('error', result.error.message);
+      playSfx('error', profile.uiSounds);
+      return;
+    }
+    setSealInfo({
+      tier: order.tier,
+      title: order.title,
+      xp: order.xp,
+      shards: order.shards,
+      next: PACK_ORDERS.find((item) => item.tier === order.tier + 1) ?? null,
+    });
+  }
 
   function commitName() {
     const cleaned = nameDraft.replace(/\s+/g, ' ').trim();
@@ -211,18 +266,74 @@ export function CrateView({
         </div>
       </div>
 
+      <section className={`order-board ${progress ? (progress.complete ? 'is-ready' : '') : 'is-done'}`} aria-label="Pack order">
+        <div className="order-board-main">
+          <span className="kicker">
+            <ClipboardList size={14} />
+            {progress ? `Pack order ${progress.order.tier} of ${PACK_ORDERS.length}` : 'Pack orders complete'}
+          </span>
+          <h2>{progress ? progress.order.title : 'All five orders sealed.'}</h2>
+          <p>
+            {progress
+              ? progress.order.blurb
+              : 'You are a Circuit Legend. Keep polishing your crate and export it when it is ready.'}
+          </p>
+          {progress && (
+            <div className="order-checks">
+              <OrderCheck label="Slots" icon={Package} step={progress.slots} />
+              <OrderCheck label="Families" icon={Layers} step={progress.families} />
+              <OrderCheck label="Rare or better" icon={Gem} step={progress.rarePlus} />
+            </div>
+          )}
+        </div>
+        <div className="order-board-side">
+          {progress && (
+            <div className="order-seal-box">
+              <div className="order-reward-chips">
+                <span className="reward-chip"><Zap size={13} /> +{progress.order.xp} XP</span>
+                <span className="reward-chip shard"><Gem size={13} /> +{progress.order.shards} shards</span>
+              </div>
+              <button
+                type="button"
+                className={`btn ${progress.complete ? 'btn-lime' : 'btn-ghost'} order-seal-btn`}
+                onClick={handleSeal}
+                disabled={!progress.complete}
+                title={progress.complete ? 'Seal this order and collect the reward' : 'Finish all three checks to seal this order'}
+              >
+                <Stamp size={17} /> {progress.complete ? 'Seal the order' : 'Finish to seal'}
+              </button>
+            </div>
+          )}
+          <div className="order-stamps" aria-label={`${profile.sealedOrders.length} of ${PACK_ORDERS.length} orders sealed`}>
+            {PACK_ORDERS.map((order) => {
+              const done = profile.sealedOrders.some((item) => item.tier === order.tier);
+              const active = progress?.order.tier === order.tier;
+              return (
+                <span
+                  key={order.tier}
+                  className={`order-stamp ${done ? 'is-done' : ''} ${active ? 'is-active' : ''}`}
+                  title={done ? `${order.title} sealed` : active ? `${order.title} in progress` : `${order.title} next up`}
+                >
+                  {done ? <Check size={13} /> : order.tier}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {crate.length === 0 ? (
         <div className="empty-crate">
           <div className="empty-crate-art" aria-hidden="true"><CrateArt /></div>
           <span className="kicker">NOTHING IN THE CRATE YET</span>
           <h2>Let’s find your first sound.</h2>
           <p>
-            Dig through the library, press play on anything that catches your ear, and add the
-            keepers here. Every saved sound earns XP and shards, and rarer finds pay more.
+            Dig through the library, audition sealed sounds carefully, and add the keepers here.
+            Every saved sound earns XP and shards, rarer finds pay more, and sealed pack orders pay the most.
           </p>
           <ol className="empty-steps">
-            <li><span>1</span><div><strong>Dig</strong><small>Preview sounds and add keepers to the crate.</small></div></li>
-            <li><span>2</span><div><strong>Fill</strong><small>Keep within 64 slots and 196.6 seconds.</small></div></li>
+            <li><span>1</span><div><strong>Dig</strong><small>Audition sealed sounds. Replays are free.</small></div></li>
+            <li><span>2</span><div><strong>Fill</strong><small>Match the pack order: slots, families and rare finds.</small></div></li>
             <li><span>3</span><div><strong>Export</strong><small>Get a ZIP of ready WAVs plus credits. Load it in Components.</small></div></li>
           </ol>
           <button type="button" className="btn btn-lime btn-lg" onClick={onGoDig}>
@@ -391,7 +502,7 @@ export function CrateView({
             <ol className="help-steps">
               <li>
                 <span>1</span>
-                <div><strong>Dig and save.</strong><small>Preview sounds in Dig. Add the keepers to your crate. Each save earns XP and shards.</small></div>
+                <div><strong>Dig and save.</strong><small>Audition sealed sounds in Dig (each new sound costs 1 audition). Add the keepers to your crate. Each save earns XP and shards.</small></div>
               </li>
               <li>
                 <span>2</span>
@@ -411,7 +522,8 @@ export function CrateView({
               <ul>
                 <li>Components converts WAVs to 48 kHz mono 16-bit when sending them, so these files are already in the target format.</li>
                 <li>WAVs are made from public preview streams. They are ready to use, but they are not lossless copies of the original uploads.</li>
-                <li>Rarity (Common to Legendary) is a collectible style for the game. It does not measure audio quality.</li>
+                <li>Rarity (Common to Legendary) is a collectible style for the game. It stays sealed until you audition a sound, and it does not measure audio quality.</li>
+                <li>You get 20 auditions a day plus 1 per level. Replays are free, Mystery Crate finds arrive already revealed, and 15 shards buy 5 extra auditions. Pack orders are the big goals: fill the checklist, then seal the order for a payout.</li>
                 <li>Sound credits live in <code>attribution.txt</code>. Keep that file with your pack and check each licence before you release music.</li>
               </ul>
             </div>
@@ -550,6 +662,44 @@ export function CrateView({
               </div>
             </div>
           )}
+        </Modal>
+      )}
+
+      {sealInfo && (
+        <Modal onClose={() => setSealInfo(null)} labelledBy="seal-title" className="modal-seal">
+          <div className="seal-modal">
+            <button type="button" className="modal-x" onClick={() => setSealInfo(null)} aria-label="Close" title="Close">
+              <X size={20} />
+            </button>
+            <div className="seal-badge" aria-hidden="true"><Stamp size={38} /></div>
+            <span className="kicker"><Sparkles size={14} /> ORDER {sealInfo.tier} SEALED</span>
+            <h2 id="seal-title">{sealInfo.title}</h2>
+            <p className="seal-copy">The label stamped it. Your reward is already in your stash.</p>
+            <div className="seal-rewards">
+              <span className="reward-chip"><Zap size={14} /> +{sealInfo.xp} XP</span>
+              <span className="reward-chip shard"><Gem size={14} /> +{sealInfo.shards} shards</span>
+            </div>
+            {sealInfo.next ? (
+              <div className="seal-next">
+                <span className="eyebrow">NEXT ORDER · {sealInfo.next.tier} OF {PACK_ORDERS.length}</span>
+                <strong>{sealInfo.next.title}</strong>
+                <p>{sealInfo.next.blurb}</p>
+                <small>
+                  Target: {sealInfo.next.slots} slots · {sealInfo.next.families} families · {sealInfo.next.rarePlus} Rare or better.
+                  Your current crate already counts toward it.
+                </small>
+              </div>
+            ) : (
+              <div className="seal-next is-legend">
+                <span className="eyebrow">ALL {PACK_ORDERS.length} ORDERS SEALED</span>
+                <strong>You are a Circuit Legend.</strong>
+                <p>Your crate is stamped all the way to the top. Export it and make something loud.</p>
+              </div>
+            )}
+            <button type="button" className="btn btn-lime seal-close-btn" onClick={() => setSealInfo(null)}>
+              Keep building
+            </button>
+          </div>
         </Modal>
       )}
     </section>

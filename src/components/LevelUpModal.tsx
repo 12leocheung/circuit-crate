@@ -1,5 +1,5 @@
 import { ArrowRight, Sparkles, Star } from 'lucide-react';
-import type { LevelUpInfo } from '../lib/game';
+import { AUDITION_LEVEL_BONUS_MAX, type LevelUpInfo } from '../lib/game';
 import { LEVEL_UP_SHARDS, type LevelInfo } from '../lib/util';
 import { Modal } from './Modal';
 
@@ -26,7 +26,9 @@ export function LevelUpModal({ info, level, onClose }: LevelUpModalProps) {
           <span className="levelup-newtitle is-plain">Level {info.level} reached</span>
         )}
         <p className="levelup-copy">
-          You earned <strong>+{LEVEL_UP_SHARDS} shards</strong> for leveling up. They are already in your stash.
+          You earned <strong>+{LEVEL_UP_SHARDS} shards</strong> for leveling up.
+          {info.level <= AUDITION_LEVEL_BONUS_MAX + 1 ? ' Your daily audition pool grew by 1.' : ''}{' '}
+          Everything is already in your stash.
         </p>
         {level.nextTitle && (
           <p className="levelup-next">

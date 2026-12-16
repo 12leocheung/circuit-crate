@@ -7,6 +7,7 @@ import {
   Headphones,
   Package,
   Sparkles,
+  Stamp,
   Trophy,
   Zap,
 } from 'lucide-react';
@@ -67,8 +68,8 @@ export function QuestsView({ profile, actions, onGoDig }: QuestsViewProps) {
           <span className="kicker"><Trophy size={14} /> QUESTS &amp; LOOT</span>
           <h1>Small goals. <span className="hl">Good loot.</span></h1>
           <p>
-            Three quick quests each day. Claim them for XP and shards, then use shards on extra
-            Mystery Crates just for fun. No timers, no purchases, no penalty for missing a day.
+            Three quick quests each day. Claim them for XP and shards, then spend shards on extra
+            Mystery Crates or more auditions. No purchases, no penalty for missing a day.
           </p>
         </div>
 
@@ -168,9 +169,10 @@ export function QuestsView({ profile, actions, onGoDig }: QuestsViewProps) {
       </div>
 
       <div className="rules-strip" aria-label="How to earn XP and shards">
-        <span><Headphones size={15} /> First listen <strong>+5 XP</strong></span>
+        <span><Headphones size={15} /> New audition <strong>+5 XP</strong></span>
         <span><Package size={15} /> Save to crate <strong>+12 XP &amp; shards</strong></span>
         <span><Download size={15} /> WAV download <strong>+8 XP</strong></span>
+        <span><Stamp size={15} /> Seal a pack order <strong>big payout</strong></span>
         <span><Sparkles size={15} /> Rarer finds give <strong>bigger rewards</strong></span>
       </div>
 

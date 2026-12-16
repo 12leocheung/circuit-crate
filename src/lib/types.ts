@@ -84,6 +84,16 @@ export interface DailyState {
   crateOpened: boolean;
   quests: DailyQuestState[];
   bonusClaimed: boolean;
+  /** Auditions spent on new sounds today. */
+  auditionsUsed: number;
+  /** Extra auditions bought with shards today. */
+  auditionBonus: number;
+}
+
+export interface SealedOrder {
+  tier: number;
+  title: string;
+  at: number;
 }
 
 export interface UserStats {
@@ -117,6 +127,8 @@ export interface UserProfile {
   achievements: string[];
   uiSounds: boolean;
   onboardingDismissed: boolean;
+  orderTier: number;
+  sealedOrders: SealedOrder[];
   stats: UserStats;
   daily: DailyState;
 }

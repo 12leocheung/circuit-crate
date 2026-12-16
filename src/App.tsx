@@ -8,6 +8,8 @@ import {
   type MysteryPick,
 } from './lib/api';
 import {
+  AUDITION_REFILL_AMOUNT,
+  AUDITION_REFILL_COST,
   PAID_CRATE_COST,
   freeCrateAvailable,
   todayQuests,
@@ -143,6 +145,19 @@ function GameApp({
     actions.save(sound);
   }
 
+  function handlePlay(sound: Sound) {
+    if (!game.canPreview(sound)) {
+      notify(
+        'error',
+        'Out of auditions',
+        `Each new sound costs 1 audition. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig, or come back tomorrow.`,
+      );
+      playSfx('error', uiSoundsRef.current);
+      return;
+    }
+    player.playSound(sound);
+  }
+
   async function handleDownload(sound: Sound) {
     if (!canExportWav(sound)) {
       notify('info', 'WAV export is not available for this source', 'Jamendo is music streaming only. Use “Open audio” to save it from the source.');
@@ -254,10 +269,14 @@ function GameApp({
               profile={profile}
               player={player}
               downloading={downloading}
-              onPlay={player.playSound}
+              onPlay={handlePlay}
               onSave={handleSave}
               onDownload={handleDownload}
               onOpenCrate={handleOpenCrate}
+              onBuyAuditions={() => {
+                actions.buyAuditions();
+              }}
+              onGoCrate={() => handleNavigate('crate')}
               onDismissOnboarding={() => actions.dismissOnboarding()}
             />
           )}
@@ -269,7 +288,7 @@ function GameApp({
               actions={actions}
               notify={notify}
               onGoDig={() => handleNavigate('dig')}
-              onPlay={player.playSound}
+              onPlay={handlePlay}
               onDownload={handleDownload}
               onExportOpenChange={setExportOpen}
             />
@@ -320,7 +339,7 @@ function GameApp({
           isPlaying={cratePickPlaying}
           onClose={() => setCrate(null)}
           onPlay={() => {
-            if (cratePick) player.playSound(cratePick.sound);
+            if (cratePick) handlePlay(cratePick.sound);
           }}
           onSave={() => {
             if (cratePick) actions.save(cratePick.sound);

@@ -55,7 +55,7 @@ export function TopBar({ profile, level, onOpenProfile, onToggleSounds }: TopBar
 
         <div
           className="stat-chip shard-chip"
-          title="Shards: earned from saving sounds, quests, badges and pack exports. Extra Mystery Crates cost 25 shards."
+          title="Shards: earned from saving sounds, quests, badges, pack orders and exports. Extra Mystery Crates cost 25 shards. Five extra auditions cost 15 shards."
         >
           <Gem size={17} />
           <strong>{profile.shards}</strong>

@@ -178,7 +178,7 @@ export function ProfileView({ profile, level, onLogout, onToggleSounds, onGoCrat
             <span className="account-row-icon">{profile.uiSounds ? <Volume2 size={19} /> : <VolumeX size={19} />}</span>
             <div>
               <strong>Game sounds</strong>
-              <span>Little chimes for rewards. Previews always play.</span>
+              <span>Little chimes for rewards. Auditions still cost 1 each.</span>
             </div>
             <button
               type="button"

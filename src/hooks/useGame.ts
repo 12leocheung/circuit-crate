@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti';
 import type { Sound, UserProfile } from '../lib/types';
 import * as Game from '../lib/game';
 import { playSfx } from '../lib/sfx';
-import { dayKey, levelInfo as getLevelInfo, rarityRank } from '../lib/util';
+import { RARITY_META, dayKey, levelInfo as getLevelInfo, rarityRank } from '../lib/util';
 
 export type ToastKind = 'reward' | 'badge' | 'quest' | 'streak' | 'error' | 'info';
 
@@ -160,11 +160,29 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
         for (const def of ready) {
           pushToast('quest', `Quest ready: ${def.title}`, `Claim +${def.xp} XP · +${def.shards} shards in Quests.`);
         }
+        const revealed = result.info?.revealedRarity;
+        if (revealed && rarityRank(revealed) >= 2) {
+          pushToast('reward', `${RARITY_META[revealed].label} reveal!`, `${RARITY_META[revealed].blurb} Save it to keep it in your crate.`);
+        }
+        const beforeOrder = Game.orderProgress(before);
+        const afterOrder = Game.orderProgress(next);
+        if (
+          beforeOrder && afterOrder && !beforeOrder.complete && afterOrder.complete &&
+          before.orderTier === next.orderTier
+        ) {
+          pushToast('quest', `Order ready to seal: ${afterOrder.order.title}`, `Open Crate and seal it for +${afterOrder.order.xp} XP and +${afterOrder.order.shards} shards.`);
+        }
         if (result.levels.length > 0) {
           setLevelUps((previous) => [...previous, ...result.levels]);
           celebrate('big');
         } else if (result.unlocked.length > 0) {
           celebrate('medium');
+        } else if (result.info?.orderTitle) {
+          celebrate('big');
+        } else if (revealed && rarityRank(revealed) >= 2) {
+          if (revealed === 'legendary') celebrate('big');
+          else if (revealed === 'epic') celebrate('medium');
+          else celebrate('small');
         } else {
           const newItem = result.info?.newItem;
           if (newItem) {
@@ -212,8 +230,14 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
     setLevelUps((previous) => previous.slice(1));
   }, []);
 
+  const canPreview = useCallback((sound: Pick<Sound, 'id' | 'source' | 'url' | 'filetype'>): boolean => {
+    const current = profileRef.current;
+    if (!Game.needsAudition(current, sound)) return true;
+    return Game.auditionsLeft(current) > 0;
+  }, []);
+
   const actions = {
-    previewStarted(sound: Pick<Sound, 'id'>): Game.CommitResult {
+    previewStarted(sound: Sound): Game.CommitResult {
       return commit((current) => Game.recordPreview(current, sound, dayKey()), { silentErrors: true });
     },
     listenSeconds(seconds: number): Game.CommitResult {
@@ -239,6 +263,16 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
     openMystery(sound: Pick<Sound, 'id'>, wantFree: boolean): Game.CommitResult {
       return commit((current) => Game.openMystery(current, sound, wantFree, dayKey()));
     },
+    buyAuditions(): Game.CommitResult {
+      const result = commit((current) => Game.buyAuditions(current, dayKey()), { silentRewards: true });
+      if (!result.error) {
+        notify('info', `+${Game.AUDITION_REFILL_AMOUNT} auditions`, `${Game.AUDITION_REFILL_COST} shards spent. New sounds cost 1 audition each.`);
+      }
+      return result;
+    },
+    sealOrder(): Game.CommitResult {
+      return commit((current) => Game.sealOrder(current, dayKey()));
+    },
     renamePack(name: string): Game.CommitResult {
       return commit((current) => Game.renamePack(current, name), { silentRewards: true, silentErrors: true });
     },
@@ -253,6 +287,9 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
   return {
     profile,
     level: getLevelInfo(profile.xp),
+    auditions: Game.auditionsLeft(profile),
+    auditionAllowance: Game.auditionAllowance(profile),
+    canPreview,
     toasts,
     notify,
     dismissToast,

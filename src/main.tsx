@@ -4,6 +4,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import './styles.css';
 import './styles-views.css';
+import './game.css';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 
