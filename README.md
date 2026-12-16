@@ -1,2 +1,148 @@
-# circuit-crate
-Gamified sound library and Novation Circuit Tracks pack builder. Dig, play, collect, export.
+# Circuit Crate
+
+**Dig. Play. Collect.** A gamified sound-digging library and pack builder for the Novation Circuit Tracks.
+
+**Live site:** https://12leocheung.github.io/circuit-crate/
+
+Search millions of openly licensed sounds, preview them instantly, keep the best in a 64-slot crate, and export a ready-to-load Circuit Tracks pack as 48 kHz, 16-bit mono WAV files.
+
+---
+
+## What it does
+
+- **Local username and password login.** Create an account in the browser, log out, and pick up your pack later. Accounts use PBKDF2-SHA256 (150,000 iterations) and stay in this browser's `localStorage`. There is no server, no email, no password reset and no cross-device sync. Use a password you do not reuse.
+- **A huge live library.** Search audio through the [Openverse API](https://api.openverse.org/v1/audio/) (no API key needed). It indexes about **5.26 million** audio files; the default Freesound filter covers about 592k samples. Switch between Freesound, Wikimedia Commons, Jamendo and all three. Filter by length and by commercial-use + remix licences.
+- **Listen and download.** Stream previews in a persistent player bar. Supported sources (Freesound, Wikimedia Commons) convert to Circuit-ready WAV in the browser, one at a time or as a ZIP pack.
+- **A real pack builder.** 64 slots, 196.6 seconds total, 98.3 seconds per sample. Tracks slots used, sample time used, and WAV target format. Rename the pack, remove sounds, export `*.zip` with `pack-info.txt` and `attribution.txt`.
+- **The game layer.** XP, levels and seven digger titles, shards, a daily streak, three daily quests plus a sweep bonus, a free daily Mystery Crate (25 shards for extra crates), 14 badges, UI sound effects, confetti, a level-up celebration, and a "rare find" rarity style on every sound card.
+
+## Circuit Tracks format
+
+Limits follow [Novation's Circuit Tracks Components guide](https://support.novationmusic.com/hc/en-gb/articles/360020976619-Circuit-Tracks-Components-guide):
+
+| Limit | Value |
+| --- | --- |
+| Samples per pack | 64 |
+| Total sample time per pack | 196.6 s |
+| Max time per sample | 98.3 s |
+| Target audio format | 48 kHz, 16-bit, mono PCM WAV |
+
+How conversion works, all on the device:
+
+1. Fetch the public preview stream of the sound (Freesound preview CDN, Wikimedia upload, etc.).
+2. Decode it with the Web Audio API and mix down to mono.
+3. Resample to 48 kHz, trim leading/trailing silence, cap at 98.3 s with a short fade-out if needed.
+4. Encode 16-bit PCM WAV and download it, or pack the crate into a ZIP.
+
+Exports were checked against real Freesound and Wikimedia sounds: both produced valid `RIFF/WAVE` PCM files with 1 channel, 48,000 Hz and 16-bit samples.
+
+**Source limits**
+
+- **Freesound** and **Wikimedia Commons** previews can be saved to the crate and converted to WAV.
+- **Jamendo** is music streaming only. Its audio URLs normally lack CORS headers, so the crate cannot fetch and convert them. Jamendo cards show **Open audio** and a source/licence link instead.
+- WAVs are made from public preview streams (often MP3 or Ogg), not lossless originals. They are clean and usable, but not bit-for-bit copies of the upload.
+- Openverse returns up to the **top 240 matches** per query (12 pages of 20). "Dig deeper" loads the next 20.
+
+## Reward design: research and choices
+
+The game layer is based on established reward and motivation research, adapted so it stays gentle and useful instead of becoming a chore.
+
+| What the research says | What Circuit Crate does |
+| --- | --- |
+| **Player-centred reward schedules** beat one-size-fits-all ones. Nagle et al. (2014) found that reward scheduling affects enjoyment and performance, and that matching the schedule to player preference matters. | Every useful action pays out immediately, but amounts vary: rarer-style finds give more XP and shards (Common 5 up to Legendary 30). Rarity is a deterministic hash of the sound ID and is **cosmetic — it does not judge audio quality**. Players choose their own pace: dig, preview, save, download or just claim quests. |
+| **Random rewards need clear presentation and perceived fairness.** Yin & Xiao (CHI 2022) studied random reward mechanisms and found that presentation (visual, audio, ritual) shapes expectations, and that low-cost or low-value rewards can feel disappointing if oversold. | The Mystery Crate has a short shake-then-reveal ritual, a colour-coded card, and auto-plays the sound straight after the reveal so the reward is useful right away. A free crate is given every day; extra crates cost only earned shards (25), never real money. The odds are fixed and stated below. |
+| **Engagement rewards can help or feel like "daily pests".** Frommel & Mandryk (CHI PLAY 2022) describe how daily quests and login rewards can motivate players, but also feel like dark patterns or pressure when designed harshly. | Three short quests a day, each completable in a few minutes of normal digging. No countdown timers, no paid currency, no "punishment" that removes XP, shards or sounds. Missing a day only resets the streak counter; the best streak is kept. The sweep bonus is extra, not required. |
+| **Daily bonuses work best as a small ritual with an opt-in bonus.** Grosso (Game Developer, 2016) recommends a free daily reward, a streak, an element of randomness and a mini-game feel. | The free daily Mystery Crate is the "welcome back" gift. The streak is visible in the top bar and on Quests. A second, optional crate offers a reason to spend shards. |
+| **Good quests have clear objectives, quantity and variety, with visible progress.** Roblox's quest-design guidance stresses clear goals, varied tasks and readable progression. | Each quest states the task and target ("Preview 5 different sounds", "Download 1 sample…"), shows a progress bar, and has one **Claim loot** button. Quests rotate daily across listening, collecting, downloading and crate-opening. Badges cover mid- and long-term goals (10, 25, 64 saves, 5 WAVs, 10/50/150 discoveries, and more) with progress shown on every locked badge. |
+| **"Juice" makes actions feel good.** | Animated waveform play buttons, a live player bar with scrubber, instant toasts for XP/shards/badges/quests, confetti on rare reveals and level-ups, a full-screen level-up moment, optional synth sound effects, and meters that fill as the pack comes together. |
+
+**Mystery Crate rarity odds:** Common 50%, Uncommon 28%, Rare 14%, Epic 6%, Legendary 2%. These labels are collectible style only. The crate picks a real Freesound sound for a rotating theme; the free daily crate is deterministic per user per day, and extra crates are random.
+
+**Reward values**
+
+- Preview a new sound: **+5 XP**
+- Save a new sound: **+12 XP** + rarity shards (5 / 8 / 12 / 18 / 30) + rarity XP (0 / 3 / 6 / 10 / 15)
+- Download a WAV: **+8 XP**
+- Open a Mystery Crate: **+12 XP**
+- Export a pack: **+5 XP**, plus **+20 XP and +15 shards** for the first export of the day
+- Level up: **+20 shards**; XP needed for the next level is 80, then +40 per level
+- Daily quest claims: XP and shards as shown on each quest; sweep bonus **+15 XP, +20 shards**
+- Badges: XP and shards as shown on each badge
+
+Titles unlock at levels 1, 3, 5, 7, 10, 14 and 20, from Bedroom Digger to Circuit Legend.
+
+**Accessibility and comfort:** every animation respects `prefers-reduced-motion`; UI sounds have a toggle in the top bar and on Profile; modals close with Escape, trap focus, and return focus; controls have visible focus rings and text labels.
+
+## Accounts and privacy
+
+- Accounts and progress are stored only in the browser under keys `circuitcrate.accounts.v1`, `circuitcrate.session.v1` and `circuitcrate.profile.v1.<username>`, plus a small search cache in `sessionStorage`.
+- Passwords are salted and hashed with PBKDF2-SHA256 via Web Crypto. This is a local profile gate, not server-grade account security. Clearing site data deletes the account.
+- Nothing is uploaded to a server by this site. Search requests go directly from the browser to `api.openverse.org`; previews and WAV conversions go directly to the sound source CDNs.
+- Sound data and licences come from the original creators. Always keep `attribution.txt` with your pack and check each licence before releasing music.
+
+## Run locally
+
+```bash
+npm install
+npm run dev       # Vite dev server with HMR
+npm run build     # TypeScript check + production build into docs/
+npm run preview   # Serve the built docs/ folder locally
+```
+
+The production build is written to `docs/`, which is what GitHub Pages serves.
+
+## Deploy on GitHub Pages
+
+The repository deploys with GitHub Actions Pages using [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Every push to `main` runs `npm ci` and `npm run build`, then publishes the built `docs/` folder as the Pages site.
+
+- `vite.config.ts` sets `base: './'` so assets work under the `/circuit-crate/` project path.
+- `public/.nojekyll` is copied into `docs/` so folders and files are served as-is.
+- All fonts and assets are bundled locally at build time; no external font or script CDNs are required at runtime.
+- `docs/` is generated output and is ignored by git. Make changes in `src/`, `public/` and `index.html`, then push to `main` to redeploy.
+- To host somewhere else, run `npm run build` and upload the contents of `docs/` to any static host.
+
+## Project structure
+
+```
+src/
+  lib/
+    api.ts          Openverse search URL + normalisation, Mystery Crate picker
+    auth.ts         Local PBKDF2 accounts, session restore
+    game.ts         Pure game rules: quests, badges, rewards, limits, pack naming
+    util.ts         Hashing, rarity/vibe helpers, formatting, levels
+    wav.ts          Preview fetch → 48 kHz mono 16-bit WAV
+    exportPack.ts   ZIP builder, progress, pack-info.txt, attribution.txt
+    sfx.ts          Tiny Web Audio synth for UI sounds
+  hooks/            useGame, useSoundSearch, useAudioPlayer
+  components/       Auth, Dig, Crate, Quests, Profile, player, modals, cards
+  App.tsx           Auth gate, app shell, playback/download/crate orchestration
+  styles.css        Core design tokens, shell and Dig view
+  styles-views.css  Crate, Quests, Profile, modals, toasts, responsive rules
+public/             Favicon and .nojekyll
+.github/workflows/  GitHub Pages deploy workflow
+docs/               Built site (generated; git-ignored)
+```
+
+## Known limits
+
+- Search talks to a free public API. If Openverse is slow or rate-limits (HTTP 429), the app shows a retry message; it does not fall back to fake sounds.
+- Search shows the top matches Openverse returns, not every one of the millions of indexed files for every query.
+- Audio decoding depends on the browser. Modern Chrome, Edge, Firefox and Safari handle the common preview formats; very unusual formats can fail and show an error toast with a link to the source.
+- Jamendo tracks cannot be added to the crate or converted to WAV (streaming-only, see above).
+- A full 64-slot export can take a minute or two because every sound is fetched, decoded and re-encoded on the device. Failed files are listed and skipped; the rest of the pack still exports.
+- Circuit Crate is an independent project. Novation and Circuit Tracks are trademarks of Focusrite Audio Engineering Ltd. This project is not affiliated with or endorsed by Novation.
+
+## Credits
+
+- Sound search and metadata: [Openverse](https://openverse.org) audio API, aggregating Freesound, Wikimedia Commons and Jamendo. Each sound remains under its own licence.
+- Novation format details: [Circuit Tracks Components guide](https://support.novationmusic.com/hc/en-gb/articles/360020976619-Circuit-Tracks-Components-guide).
+- Fonts via [Fontsource](https://fontsource.org): Bricolage Grotesque Variable, DM Sans Variable and IBM Plex Mono (SIL Open Font License 1.1).
+- Libraries: React 19, Vite, TypeScript, lucide-react, JSZip.
+
+## Research links
+
+1. Nagle, A., Wolf, P., Riener, R., Novak, D. (2014). *The Use of Player-centered Positive Reinforcement to Schedule In-game Rewards Increases Enjoyment and Performance in a Serious Game.* International Journal of Serious Games 1(4). https://doi.org/10.17083/ijsg.v1i4.47
+2. Yin, M., Xiao, R. (2022). *The Reward for Luck: Understanding the Effect of Random Reward Mechanisms in Video Games on Player Experience.* CHI '22. https://doi.org/10.1145/3491102.3517642
+3. Frommel, J., Mandryk, R. L. (2022). *Daily Quests or Daily Pests? The Benefits and Pitfalls of Engagement Rewards in Games.* Proc. ACM Human-Computer Interaction 6 (CHI PLAY). https://doi.org/10.1145/3549489
+4. Grosso, W. (2016). *The Science & Craft of Designing Daily Rewards — and Why FTP Games Need Them.* Game Developer. https://www.gamedeveloper.com/business/the-science-craft-of-designing-daily-rewards-and-why-ftp-games-need-them5. Roblox Creator Hub. *Introduction to quest design.* https://create.roblox.com/docs/production/game-design/introduction-to-quest-design
+6. Novation. *Circuit Tracks Components guide.* https://support.novationmusic.com/hc/en-gb/articles/360020976619-Circuit-Tracks-Components-guide
