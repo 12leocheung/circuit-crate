@@ -85,9 +85,9 @@ interface SealInfo {
   next: PackOrder | null;
 }
 
-function OrderCheck({ label, icon: Icon, step }: { label: string; icon: typeof Package; step: OrderStep }) {
+function OrderCheck({ label, icon: Icon, step, title }: { label: string; icon: typeof Package; step: OrderStep; title: string }) {
   return (
-    <div className={`order-check ${step.complete ? 'is-done' : ''}`}>
+    <div className={`order-check ${step.complete ? 'is-done' : ''}`} title={title}>
       <span className="order-check-icon">{step.complete ? <Check size={15} /> : <Icon size={15} />}</span>
       <div className="order-check-copy">
         <span>{label}</span>
@@ -280,9 +280,9 @@ export function CrateView({
           </p>
           {progress && (
             <div className="order-checks">
-              <OrderCheck label="Slots" icon={Package} step={progress.slots} />
-              <OrderCheck label="Families" icon={Layers} step={progress.families} />
-              <OrderCheck label="Rare or better" icon={Gem} step={progress.rarePlus} />
+              <OrderCheck label="Sounds" icon={Package} step={progress.slots} title="Sounds saved in your crate." />
+              <OrderCheck label="Types" icon={Layers} step={progress.families} title="Different types of sound in your crate." />
+              <OrderCheck label="Rare or better" icon={Gem} step={progress.rarePlus} title="Rare, Epic or Legendary sounds in your crate." />
             </div>
           )}
         </div>
@@ -328,12 +328,12 @@ export function CrateView({
           <span className="kicker">NOTHING IN THE CRATE YET</span>
           <h2>Let’s find your first sound.</h2>
           <p>
-            Dig through the library, audition sealed sounds carefully, and add the keepers here.
-            Every saved sound earns XP and shards, rarer finds pay more, and sealed pack orders pay the most.
+            Dig through the library, audition new sounds, and save the keepers here. Each save
+            earns XP and shards. Seal pack orders for bigger rewards.
           </p>
           <ol className="empty-steps">
             <li><span>1</span><div><strong>Dig</strong><small>Audition sealed sounds. Replays are free.</small></div></li>
-            <li><span>2</span><div><strong>Fill</strong><small>Match the pack order: slots, families and rare finds.</small></div></li>
+            <li><span>2</span><div><strong>Fill</strong><small>Match the pack order: sounds, types and rare finds.</small></div></li>
             <li><span>3</span><div><strong>Export</strong><small>Get a ZIP of ready WAVs plus credits. Load it in Components.</small></div></li>
           </ol>
           <button type="button" className="btn btn-lime btn-lg" onClick={onGoDig}>
@@ -523,7 +523,7 @@ export function CrateView({
                 <li>Components converts WAVs to 48 kHz mono 16-bit when sending them, so these files are already in the target format.</li>
                 <li>WAVs are made from public preview streams. They are ready to use, but they are not lossless copies of the original uploads.</li>
                 <li>Rarity (Common to Legendary) is a collectible style for the game. It stays sealed until you audition a sound, and it does not measure audio quality.</li>
-                <li>You get 20 auditions a day plus 1 per level. Replays are free, Mystery Crate finds arrive already revealed, and 15 shards buy 5 extra auditions. Pack orders are the big goals: fill the checklist, then seal the order for a payout.</li>
+                <li>You get 20 auditions a day, plus 1 per level. Each new sound costs 1 audition. Replays are free. 15 shards buy 5 more auditions, and Mystery Crate finds arrive revealed. Fill a pack order, then seal it for the reward.</li>
                 <li>Sound credits live in <code>attribution.txt</code>. Keep that file with your pack and check each licence before you release music.</li>
               </ul>
             </div>
@@ -685,7 +685,7 @@ export function CrateView({
                 <strong>{sealInfo.next.title}</strong>
                 <p>{sealInfo.next.blurb}</p>
                 <small>
-                  Target: {sealInfo.next.slots} slots · {sealInfo.next.families} families · {sealInfo.next.rarePlus} Rare or better.
+                  Target: {sealInfo.next.slots} sounds · {sealInfo.next.families} types · {sealInfo.next.rarePlus} rare or better.
                   Your current crate already counts toward it.
                 </small>
               </div>

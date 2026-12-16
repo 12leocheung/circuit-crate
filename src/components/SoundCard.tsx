@@ -117,9 +117,6 @@ export function SoundCard({
             ) : (
               <Play size={21} fill="currentColor" />
             )}
-            {sealed && !playing && !loadingPlay && (
-              <span className="audition-tag" aria-hidden="true">1</span>
-            )}
           </button>
         </div>
       </div>
@@ -166,8 +163,8 @@ export function SoundCard({
                 ) : (
                   <Lock size={15} />
                 )}
-                {canAudition ? 'Audition' : 'No auditions'}
-                {canAudition && <span className="audition-cost">1</span>}
+                {canAudition ? 'Audition' : 'Out of auditions'}
+                {canAudition && <span className="audition-cost">1 audition</span>}
               </button>
             ) : (
               <button

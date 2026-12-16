@@ -208,10 +208,10 @@
    Game HUD: auditions and pack order
    -------------------------------------------------------------------------- */
 
-.game-hud {
+.game-bar {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: 16px;
+  gap: 12px;
   align-items: stretch;
 }
 
@@ -219,10 +219,10 @@
 .order-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
   min-width: 0;
-  padding: 18px;
-  border-radius: 22px;
+  padding: 14px 16px;
+  border-radius: 18px;
   background: #13161e;
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
@@ -244,7 +244,7 @@
 .audition-count { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 .audition-count strong {
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 23px;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -256,8 +256,8 @@
 .audition-pips span {
   flex: 1 1 7px;
   max-width: 18px;
-  height: 11px;
-  border-radius: 4px;
+  height: 9px;
+  border-radius: 3px;
   background: rgba(244, 239, 230, 0.08);
   border: 1px solid rgba(244, 239, 230, 0.05);
   transition: background 0.25s var(--ease), box-shadow 0.25s var(--ease), transform 0.25s var(--ease);
@@ -267,21 +267,16 @@
   border-color: rgba(200, 255, 61, 0.5);
   box-shadow: 0 0 10px -3px rgba(200, 255, 61, 0.6);
 }
-.audition-copy { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
-.audition-buy { align-self: flex-start; margin-top: auto; flex-wrap: wrap; white-space: normal; text-align: left; }
-.audition-price {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: #ffd98a;
-  background: rgba(255, 209, 102, 0.1);
-  border: 1px solid rgba(255, 209, 102, 0.2);
-  border-radius: 99px;
-  padding: 3px 7px;
-  line-height: 1;
-  white-space: nowrap;
+.audition-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: auto;
 }
+.audition-copy { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.audition-buy { flex-shrink: 0; white-space: nowrap; }
 
 .order-head {
   display: flex;
@@ -309,33 +304,32 @@
 .order-card h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(22px, 2vw, 28px);
+  font-size: clamp(20px, 1.9vw, 25px);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.03;
 }
-.order-card p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .order-card.is-ready {
   border-color: rgba(200, 255, 61, 0.4);
   background: linear-gradient(160deg, rgba(200, 255, 61, 0.085), #13161e 58%);
   box-shadow: 0 0 0 1px rgba(200, 255, 61, 0.1), var(--shadow);
 }
-.order-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.order-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .order-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
+  gap: 4px;
+  padding: 4px 8px;
   border-radius: 99px;
   border: 1px solid var(--line);
   background: rgba(244, 239, 230, 0.035);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
   line-height: 1.2;
 }
-.order-chip strong { font-family: var(--font-mono); font-size: 10px; font-weight: 600; color: var(--text); }
+.order-chip strong { font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; color: var(--text); }
 .order-chip.is-done { color: var(--lime); border-color: rgba(200, 255, 61, 0.3); background: rgba(200, 255, 61, 0.08); }
 .order-chip.is-done strong { color: var(--lime); }
 .order-foot {
@@ -343,10 +337,10 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 8px 10px;
   margin-top: auto;
-  padding-top: 4px;
 }
+.order-open-btn { flex-shrink: 0; }
 .order-reward-note { color: var(--muted-2); font-size: 11.5px; line-height: 1.4; }
 .order-reward-note strong { color: var(--text); font-weight: 700; }
 
@@ -385,26 +379,6 @@
 }
 
 .card-play { position: relative; }
-.audition-tag {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 99px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--orange);
-  color: #1b0e07;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 0 0 2px #141821;
-}
-.sound-card.is-locked .audition-tag { background: #8a93a5; color: var(--ink); }
 
 .btn-card-audition {
   background: rgba(255, 138, 76, 0.13);
@@ -428,13 +402,52 @@
   color: var(--muted);
 }
 
+/* --------------------------------------------------------------------------
+   Compact Dig header
+   -------------------------------------------------------------------------- */
+
+.hero.hero-compact { gap: clamp(16px, 2.4vw, 28px); }
+.hero.hero-compact .hero-copy { padding: 8px 0 4px; }
+.hero.hero-compact h1 {
+  font-size: clamp(38px, 3.8vw, 58px);
+  line-height: 0.98;
+  margin: 12px 0 14px;
+}
+.hero.hero-compact .hero-copy > p {
+  font-size: clamp(14px, 1.05vw, 16px);
+  line-height: 1.5;
+  max-width: 500px;
+  margin: 0;
+}
+.hero.hero-compact .daily-crate-card { min-height: 220px; padding: 20px 20px 18px; border-radius: 24px; }
+.hero.hero-compact .daily-crate-copy { max-width: 64%; }
+.hero.hero-compact .daily-crate-card h2 { font-size: clamp(22px, 2vw, 28px); margin: 8px 0 6px; }
+.hero.hero-compact .daily-crate-card p { font-size: 12.5px; }
+.hero.hero-compact .daily-crate-art { width: 156px; right: -6px; bottom: 40px; }
+.hero.hero-compact .daily-crate-actions { max-width: 100%; padding-top: 14px; }
+.hero.hero-compact .daily-crate-btn { min-height: 42px; padding: 6px 12px 6px 14px; font-size: 13px; }
+
 @media (max-width: 860px) {
-  .game-hud { grid-template-columns: 1fr; }
+  .hero.hero-compact { gap: 14px; }
+  .hero.hero-compact .daily-crate-card { min-height: 200px; padding: 18px 18px 16px; }
+  .hero.hero-compact .daily-crate-card h2 { font-size: 24px; }
+  .hero.hero-compact .daily-crate-art { width: 148px; bottom: 40px; }
+  .game-bar { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
-  .audition-card, .order-card { padding: 14px; border-radius: 20px; }
-  .audition-count strong { font-size: 23px; }
+  .hero.hero-compact h1 { font-size: clamp(34px, 9.6vw, 44px); margin: 10px 0 10px; }
+  .hero.hero-compact .hero-copy > p { font-size: 14px; }
+  .hero.hero-compact .daily-crate-card { min-height: 192px; padding: 16px 16px 14px; border-radius: 22px; }
+  .hero.hero-compact .daily-crate-card h2 { font-size: 22px; margin: 6px 0 4px; }
+  .hero.hero-compact .daily-crate-card p { font-size: 12px; }
+  .hero.hero-compact .daily-crate-copy { max-width: 62%; }
+  .hero.hero-compact .daily-crate-art { width: 120px; right: -4px; bottom: 50px; }
+  .hero.hero-compact .daily-crate-actions { padding-top: 12px; }
+  .hero.hero-compact .daily-crate-btn { min-height: 40px; padding: 6px 10px 6px 12px; font-size: 12.5px; gap: 6px; }
+  .audition-card, .order-card { padding: 12px 14px; border-radius: 18px; }
+  .audition-count strong { font-size: 22px; }
+  .order-card h2 { font-size: 21px; }
 }
 
 @media (max-width: 860px) {

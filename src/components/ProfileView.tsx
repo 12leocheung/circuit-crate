@@ -133,7 +133,7 @@ export function ProfileView({ profile, level, onLogout, onToggleSounds, onGoCrat
           </div>
           {mix.length === 0 ? (
             <div className="mix-empty">
-              <p>Your crate is empty for now. Save a few sounds and their families will show up here.</p>
+              <p>Your crate is empty for now. Save a few sounds and their types will show up here.</p>
               <button type="button" className="btn btn-outline btn-sm" onClick={onGoCrate}>Open crate</button>
             </div>
           ) : (

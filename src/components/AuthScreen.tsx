@@ -112,9 +112,8 @@ export function AuthScreen({ onAuthed }: AuthScreenProps) {
             Dig up your next <span className="hl">signature sound.</span>
           </h1>
           <p>
-            5.2 million openly licensed sounds. Spend your daily auditions on sealed samples,
-            reveal their rarity, keep the best in your crate, and seal pack orders on the way to
-            a Circuit Tracks pack that is ready to load.
+            5.2 million free sounds. Each new sound costs 1 audition to hear. Reveal its rarity,
+            keep the best in your crate, and fill pack orders on the way to a Circuit Tracks pack.
           </p>
           <div className="auth-stats">
             <div><strong>5.2M+</strong><span>sounds indexed</span></div>

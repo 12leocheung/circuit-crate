@@ -179,8 +179,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: 'crown', target: 25, xp: 40, shards: 35, metric: (p) => p.stats.totalSaved,
   },
   {
-    id: 'vibe-4', title: 'Vibe check', description: 'Collect sounds from 4 different families.',
-    icon: 'layers', target: 4, xp: 20, shards: 15, metric: uniqueSavedVibes, unit: 'families',
+    id: 'vibe-4', title: 'Vibe check', description: 'Collect sounds of 4 different types.',
+    icon: 'layers', target: 4, xp: 20, shards: 15, metric: uniqueSavedVibes, unit: 'types',
   },
   {
     id: 'full-crate', title: 'Full crate', description: 'Fill all 64 slots of your pack.',
@@ -287,7 +287,7 @@ export const PACK_ORDERS: PackOrder[] = [
     slots: 48, families: 6, rarePlus: 10, xp: 230, shards: 130,
   },
   {
-    tier: 5, title: 'Circuit Legend', blurb: 'All 64 slots. Seven families. No filler.',
+    tier: 5, title: 'Circuit Legend', blurb: 'All 64 sounds. Seven types. No filler.',
     slots: 64, families: 7, rarePlus: 16, xp: 350, shards: 200,
   },
 ];

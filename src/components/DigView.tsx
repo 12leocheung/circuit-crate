@@ -103,9 +103,9 @@ function sourceFilterLabel(source: SourceFilter): string {
   return sourceLabel(source);
 }
 
-function OrderChip({ label, step }: { label: string; step: OrderStep }) {
+function OrderChip({ label, step, title }: { label: string; step: OrderStep; title: string }) {
   return (
-    <span className={`order-chip ${step.complete ? 'is-done' : ''}`}>
+    <span className={`order-chip ${step.complete ? 'is-done' : ''}`} title={title}>
       {step.complete && <Check size={12} />}
       {label} <strong>{step.value}/{step.target}</strong>
     </span>
@@ -258,22 +258,16 @@ export function DigView({
 
   return (
     <section className="dig-view">
-      <div className="hero">
+      <div className="hero hero-compact">
         <div className="hero-copy">
           <span className="kicker"><span className="pulse-dot" aria-hidden="true" /> SAMPLE DIGGING, GAMIFIED</span>
           <h1>
-            Not every sound is <span className="hl">worth an audition.</span>
+            Find your next <span className="hl">signature sound.</span>
           </h1>
           <p>
-            Dig through {LIBRARY_LABEL} openly licensed sounds. Sealed samples hide their rarity
-            until you spend an audition on them. Keep the best in your crate and seal pack orders
-            on the way to a Circuit Tracks pack.
+            Dig through {LIBRARY_LABEL} free sounds. Each new sound costs 1 audition to hear.
+            Save the keepers to your crate and fill pack orders along the way.
           </p>
-          <div className="hero-stats">
-            <div><strong>{LIBRARY_LABEL}</strong><span>sounds indexed</span></div>
-            <div><strong>64</strong><span>slots per pack</span></div>
-            <div><strong>48 kHz</strong><span>WAV export</span></div>
-          </div>
         </div>
 
         <div className={`daily-crate-card ${!freeCrate ? 'is-opened' : ''}`}>
@@ -282,17 +276,17 @@ export function DigView({
             <span className="kicker"><Gift size={14} /> DAILY MYSTERY CRATE</span>
             <h2>
               {freeCrate
-                ? 'One sealed crate. All yours.'
+                ? 'One free sound. Already revealed.'
                 : canAffordExtra
-                  ? 'Still room for one more?'
+                  ? 'Open one more crate?'
                   : 'Today’s crate is open.'}
             </h2>
             <p>
               {freeCrate
-                ? 'A random real sample from the library, already revealed. No audition needed — keep it if it hits.'
+                ? 'A random sound from the library. No audition needed.'
                 : canAffordExtra
-                  ? 'Open a random extra crate for 25 shards. Every find is a real sample, already revealed.'
-                  : 'Come back tomorrow for another free crate, or earn shards for an extra one.'}
+                  ? `A random sound from the library. Already revealed. Costs ${PAID_CRATE_COST} shards.`
+                  : `Come back tomorrow for a free crate. Next free crate in ${countdown}.`}
             </p>
           </div>
           <div className="daily-crate-art" aria-hidden="true">
@@ -314,24 +308,17 @@ export function DigView({
                 <Gift size={18} /> Open another crate <span className="cost"><Gem size={13} /> {PAID_CRATE_COST}</span>
               </button>
             )}
-            <small className="daily-crate-foot">
-              {freeCrate
-                ? `Next free crate in ${countdown}. Extra crates cost 25 shards.`
-                : !canAffordExtra
-                  ? `You have ${profile.shards} ${profile.shards === 1 ? 'shard' : 'shards'}. Earn more from quests and saves. Next free crate in ${countdown}.`
-                  : `No real money, ever. Next free crate in ${countdown}.`}
-            </small>
           </div>
         </div>
       </div>
 
-      <div className="game-hud">
+      <div className="game-bar">
         <div className={`audition-card ${auditions === 0 ? 'is-empty' : ''}`}>
           <div className="audition-head">
             <span className="kicker"><Ear size={14} /> Auditions</span>
             <span className="audition-count" aria-live="polite">
               <strong>{auditions}</strong>
-              <span> / {allowance} left today</span>
+              <span>of {allowance} left today</span>
             </span>
           </div>
           <div className="audition-pips" role="img" aria-label={`${auditions} of ${allowance} auditions left today`}>
@@ -339,24 +326,26 @@ export function DigView({
               <span key={index} className={index < auditions ? 'is-full' : ''} />
             ))}
           </div>
-          <p className="audition-copy">
-            {auditions > 0
-              ? 'Each new sound costs 1 audition. Replays are free. Rarity stays sealed until you listen.'
-              : `Out of auditions. Free refill in ${countdown}.`}
-          </p>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm audition-buy"
-            onClick={onBuyAuditions}
-            disabled={!canBuyAuditions}
-            title={
-              canBuyAuditions
-                ? `Trade ${AUDITION_REFILL_COST} shards for ${AUDITION_REFILL_AMOUNT} more auditions today`
-                : `You need ${AUDITION_REFILL_COST} shards. You have ${profile.shards}.`
-            }
-          >
-            <Gem size={14} /> +{AUDITION_REFILL_AMOUNT} auditions <span className="audition-price">{AUDITION_REFILL_COST} shards</span>
-          </button>
+          <div className="audition-foot">
+            <p className="audition-copy">
+              {auditions > 0
+                ? '1 audition per new sound. Replays are free.'
+                : `Out of auditions. Free refill in ${countdown}.`}
+            </p>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm audition-buy"
+              onClick={onBuyAuditions}
+              disabled={!canBuyAuditions}
+              title={
+                canBuyAuditions
+                  ? `Trade ${AUDITION_REFILL_COST} shards for ${AUDITION_REFILL_AMOUNT} more auditions today`
+                  : `You need ${AUDITION_REFILL_COST} shards. You have ${profile.shards}.`
+              }
+            >
+              <Gem size={13} /> +{AUDITION_REFILL_AMOUNT} for {AUDITION_REFILL_COST} shards
+            </button>
+          </div>
         </div>
 
         <div className={`order-card ${order ? (order.complete ? 'is-ready' : '') : 'is-legend'}`}>
@@ -364,24 +353,18 @@ export function DigView({
             <>
               <div className="order-head">
                 <span className="kicker"><ClipboardList size={14} /> Pack order {order.order.tier} of {PACK_ORDERS.length}</span>
-                <span className={`order-status ${order.complete ? 'is-ready' : ''}`}>
-                  {order.complete ? 'Ready to seal' : 'In progress'}
-                </span>
+                {order.complete && <span className="order-status is-ready">Ready to seal</span>}
               </div>
               <h2>{order.order.title}</h2>
-              <p>{order.order.blurb}</p>
-              <div className="order-chips">
-                <OrderChip label="Slots" step={order.slots} />
-                <OrderChip label="Families" step={order.families} />
-                <OrderChip label="Rare+" step={order.rarePlus} />
-              </div>
               <div className="order-foot">
-                <span className="order-reward-note">
-                  Seal reward: <strong>+{order.order.xp} XP</strong> · <strong>+{order.order.shards} shards</strong>
-                </span>
+                <div className="order-chips">
+                  <OrderChip label="Sounds" step={order.slots} title="Sounds saved in your crate." />
+                  <OrderChip label="Types" step={order.families} title="Different types of sound in your crate." />
+                  <OrderChip label="Rare+" step={order.rarePlus} title="Rare, Epic or Legendary sounds in your crate." />
+                </div>
                 <button
                   type="button"
-                  className={`btn btn-sm ${order.complete ? 'btn-lime' : 'btn-ghost'}`}
+                  className={`btn btn-sm ${order.complete ? 'btn-lime' : 'btn-ghost'} order-open-btn`}
                   onClick={onGoCrate}
                 >
                   {order.complete ? 'Seal in Crate' : 'Open crate'}
@@ -395,9 +378,9 @@ export function DigView({
                 <span className="kicker"><ClipboardList size={14} /> Pack orders</span>
                 <span className="order-status is-ready">All {PACK_ORDERS.length} sealed</span>
               </div>
-              <h2>Circuit Legend.</h2>
-              <p>Every pack order is sealed. Keep polishing your crate and export your pack when it is ready.</p>
+              <h2>All pack orders sealed.</h2>
               <div className="order-foot">
+                <span className="order-reward-note">Your crate is complete. Export it any time.</span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={onGoCrate}>
                   Open crate <ArrowRight size={15} />
                 </button>
@@ -411,8 +394,8 @@ export function DigView({
         <div className="onboarding-strip">
           <span className="onboarding-icon"><Sparkles size={19} /></span>
           <div className="onboarding-copy">
-            <strong>First time in the crate?</strong>
-            <span>Sealed sounds hide their rarity. Press play to audition one (costs 1 of your daily auditions; replays are free). Save keepers for XP and shards, then seal pack orders in Crate.</span>
+            <strong>How it works</strong>
+            <span>Play a sealed sound (1 audition) → add the keepers to your crate → seal pack orders for rewards.</span>
           </div>
           <button
             type="button"
@@ -644,9 +627,9 @@ export function DigView({
         <p className="library-note">
           <Info size={14} />
           <span>
-            Live results from Openverse’s index of {LIBRARY_LABEL} audio files (Freesound, Wikimedia Commons,
-            Jamendo). Each search shows up to 240 top matches. New Freesound and Wikimedia sounds cost 1 audition to
-            reveal; Jamendo is always free to stream. WAV export works for Freesound and Wikimedia previews.
+            Live results from Openverse (Freesound, Wikimedia Commons, Jamendo). New Freesound and
+            Wikimedia sounds cost 1 audition. Replays and Jamendo streams are free. WAV export works
+            for Freesound and Wikimedia.
           </span>
         </p>
       </section>
