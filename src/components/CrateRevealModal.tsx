@@ -12,7 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import type { MysteryPick } from '../lib/api';
-import { PAID_CRATE_COST } from '../lib/game';
+import type { CrateKind } from '../lib/types';
+import { PAID_CRATE_COST, RARE_CRATE_COST } from '../lib/game';
 import {
   RARITY_META,
   VIBES,
@@ -33,7 +34,7 @@ export type RevealPhase = 'fetching' | 'shaking' | 'revealed';
 interface CrateRevealModalProps {
   phase: RevealPhase;
   pick: MysteryPick | null;
-  wasFree: boolean;
+  kind: CrateKind;
   shards: number;
   saved: boolean;
   isPlaying: boolean;
@@ -46,7 +47,7 @@ interface CrateRevealModalProps {
 export function CrateRevealModal({
   phase,
   pick,
-  wasFree,
+  kind,
   shards,
   saved,
   isPlaying,
@@ -56,6 +57,9 @@ export function CrateRevealModal({
   onOpenAnother,
 }: CrateRevealModalProps) {
   const revealed = phase === 'revealed' && pick !== null;
+  const isDaily = kind === 'daily';
+  const isRare = kind === 'rare';
+  const crateName = isDaily ? 'Daily Mystery Crate' : isRare ? 'Rare Crate' : 'Mystery Crate';
 
   if (!revealed) {
     return (
@@ -65,13 +69,19 @@ export function CrateRevealModal({
             <div className="reveal-glow" aria-hidden="true" />
             <CrateArt />
           </div>
-          <span className="kicker"><Gift size={14} /> {wasFree ? 'DAILY MYSTERY CRATE' : 'EXTRA MYSTERY CRATE'}</span>
+          <span className="kicker"><Gift size={14} /> {crateName.toUpperCase()}</span>
           <h2 id="crate-reveal-title">
-            {phase === 'fetching' ? 'Checking the back of the crate…' : 'Something is rattling in there…'}
+            {phase === 'fetching'
+              ? 'Checking the back of the crate…'
+              : isRare
+                ? 'Hunting for a rare find…'
+                : 'Something is rattling in there…'}
           </h2>
           <p>
             {phase === 'fetching'
-              ? 'Finding one random sound from the library.'
+              ? isRare
+                ? 'Finding one Rare, Epic or Legendary sound.'
+                : 'Finding one random sound from the library.'
               : 'Almost ready. Hold tight.'}
           </p>
           <div className="reveal-dots" aria-hidden="true"><span /><span /><span /></div>
@@ -85,7 +95,8 @@ export function CrateRevealModal({
   const vibe = vibeFor(sound);
   const VibeIcon = VIBE_ICONS[vibe];
   const wavReady = canExportWav(sound);
-  const canAffordAnother = shards >= PAID_CRATE_COST;
+  const anotherCost = isRare ? RARE_CRATE_COST : PAID_CRATE_COST;
+  const canAffordAnother = shards >= anotherCost;
   const tags = sound.tags.slice(0, 4);
 
   return (
@@ -97,7 +108,7 @@ export function CrateRevealModal({
         </button>
 
         <span className="kicker reveal-kicker">
-          <Sparkles size={14} /> {wasFree ? 'DAILY CRATE' : 'EXTRA CRATE'} · {pick.theme.label.toUpperCase()}
+          <Sparkles size={14} /> {isDaily ? 'DAILY CRATE' : isRare ? 'RARE CRATE' : 'MYSTERY CRATE'} · {pick.theme.label.toUpperCase()}
         </span>
 
         <div className="reveal-card">
@@ -160,14 +171,15 @@ export function CrateRevealModal({
             className="btn btn-ghost"
             onClick={onOpenAnother}
             disabled={!canAffordAnother}
-            title={canAffordAnother ? 'Open a random extra crate' : 'You need 25 shards for another crate'}
+            title={canAffordAnother ? 'Open another crate from the Shop' : `You need ${anotherCost} shards for another crate`}
           >
-            <Gift size={17} /> Open another <span className="cost"><Gem size={12} /> {PAID_CRATE_COST}</span>
+            <Gift size={17} /> {isRare ? 'Open another Rare Crate' : 'Open another'}{' '}
+            <span className="cost"><Gem size={12} /> {anotherCost}</span>
           </button>
           <small>
             {canAffordAnother
-              ? 'Extra crates cost 25 shards. No real money, ever.'
-              : `You have ${shards} ${shards === 1 ? 'shard' : 'shards'}. Earn more from quests, saves and badges.`}
+              ? `${isRare ? 'Rare Crates' : 'Extra crates'} cost ${anotherCost} shards. No real money, ever.`
+              : `You have ${shards} ${shards === 1 ? 'shard' : 'shards'}. Earn more from quests, saves, chests and badges.`}
           </small>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import type { Sound, UserProfile } from '../lib/types';
+import type { ChestTier, CrateKind, FlairId, Sound, UserProfile } from '../lib/types';
 import * as Game from '../lib/game';
 import { playSfx } from '../lib/sfx';
 import { RARITY_META, dayKey, levelInfo as getLevelInfo, rarityRank } from '../lib/util';
@@ -18,9 +18,10 @@ interface CommitOptions {
   silentRewards?: boolean;
   silentErrors?: boolean;
   silentStreak?: boolean;
+  silentSfx?: boolean;
 }
 
-function celebrate(kind: 'small' | 'medium' | 'big'): void {
+export function celebrate(kind: 'small' | 'medium' | 'big'): void {
   if (typeof window === 'undefined') return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const colors = ['#C8FF3D', '#FF8A4C', '#5FC8FF', '#FF8DB5', '#F4EFE6', '#F4CC58'];
@@ -145,7 +146,7 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
       if (result.unlocked.length > 0) sfx = 'achievement';
       if (result.levels.length > 0) sfx = 'levelup';
       if (sfx === undefined && ready.length > 0) sfx = 'quest';
-      if (sfx) {
+      if (sfx && !options.silentSfx) {
         const audible = before.uiSounds || (!before.uiSounds && next.uiSounds && sfx === 'click');
         playSfx(sfx, audible);
       }
@@ -185,7 +186,7 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
           else celebrate('small');
         } else {
           const newItem = result.info?.newItem;
-          if (newItem) {
+          if (newItem && !result.info?.repeatSave) {
             if (newItem.rarity === 'legendary') celebrate('big');
             else if (newItem.rarity === 'epic') celebrate('medium');
             else if (newItem.rarity === 'rare') celebrate('small');
@@ -244,7 +245,11 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
       return commit((current) => Game.recordListenSeconds(current, seconds, dayKey()), { silentErrors: true, silentRewards: true });
     },
     save(sound: Sound): Game.CommitResult {
-      return commit((current) => Game.saveSound(current, sound, dayKey()));
+      const result = commit((current) => Game.saveSound(current, sound, dayKey()));
+      if (!result.error && result.info?.repeatSave) {
+        notify('info', 'Back in your crate', 'A sound pays its save reward only the first time you save it.');
+      }
+      return result;
     },
     remove(soundId: string): Game.CommitResult {
       const result = commit((current) => Game.removeSound(current, soundId));
@@ -260,15 +265,41 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
     claimQuest(questId: string): Game.CommitResult {
       return commit((current) => Game.claimQuest(current, questId, dayKey()));
     },
-    openMystery(sound: Pick<Sound, 'id'>, wantFree: boolean): Game.CommitResult {
-      return commit((current) => Game.openMystery(current, sound, wantFree, dayKey()));
+    openMystery(sound: Pick<Sound, 'id'>, kind: CrateKind): Game.CommitResult {
+      return commit((current) => Game.openMystery(current, sound, kind, dayKey()));
+    },
+    openChest(tier: ChestTier): Game.CommitResult {
+      return commit((current) => Game.openChest(current, tier, dayKey()), { silentRewards: true, silentSfx: true });
     },
     buyAuditions(): Game.CommitResult {
       const result = commit((current) => Game.buyAuditions(current, dayKey()), { silentRewards: true });
       if (!result.error) {
-        notify('info', `+${Game.AUDITION_REFILL_AMOUNT} auditions`, `${Game.AUDITION_REFILL_COST} shards spent. New sounds cost 1 audition each.`);
+        const left = Game.refillsLeftToday(result.next);
+        notify(
+          'info',
+          `+${Game.AUDITION_REFILL_AMOUNT} auditions`,
+          `${Game.AUDITION_REFILL_COST} shards spent. ${left} of ${Game.AUDITION_REFILL_MAX} refills left today.`,
+        );
       }
       return result;
+    },
+    buyGoldenCharm(): Game.CommitResult {
+      const result = commit((current) => Game.buyGoldenCharm(current), { silentRewards: true });
+      if (!result.error) {
+        notify('info', 'Golden Charm ready', 'Your next chest found in Dig will be a Golden Chest.');
+      }
+      return result;
+    },
+    buyFlair(flairId: FlairId): Game.CommitResult {
+      const result = commit((current) => Game.buyFlair(current, flairId), { silentRewards: true });
+      if (!result.error) {
+        const def = Game.flairById(flairId);
+        if (def) notify('info', `${def.name} is now yours`, 'It is worn on your profile. Swap or take it off in the Shop.');
+      }
+      return result;
+    },
+    equipFlair(flairId: FlairId | null): Game.CommitResult {
+      return commit((current) => Game.equipFlair(current, flairId), { silentRewards: true, silentErrors: true });
     },
     sealOrder(): Game.CommitResult {
       return commit((current) => Game.sealOrder(current, dayKey()));

@@ -3,6 +3,7 @@ import {
   LogOut,
   Package,
   Search,
+  ShoppingBag,
   Trophy,
   UserRound,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ export function Sidebar({ profile, level, view, claimableQuests, onNavigate, onL
   const slots = profile.crate.length;
   const seconds = packSecondsUsed(profile);
   const orderReady = Boolean(orderProgress(profile)?.complete);
+  const chests = profile.chests.standard + profile.chests.golden;
   const [gradA, gradB] = avatarGradient(profile.username);
 
   const items: { view: View; label: string; sub: string; icon: typeof Search; badge?: string; alert?: boolean }[] = [
@@ -41,6 +43,14 @@ export function Sidebar({ profile, level, view, claimableQuests, onNavigate, onL
       icon: Package,
       badge: orderReady ? 'Seal!' : slots > 0 ? `${slots}/${MAX_CRATE_SLOTS}` : undefined,
       alert: orderReady,
+    },
+    {
+      view: 'shop',
+      label: 'Shop',
+      sub: 'Spend your shards',
+      icon: ShoppingBag,
+      badge: chests > 0 ? (chests > 9 ? '9+' : String(chests)) : undefined,
+      alert: chests > 0,
     },
     {
       view: 'quests',

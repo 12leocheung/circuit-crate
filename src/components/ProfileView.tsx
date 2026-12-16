@@ -7,11 +7,13 @@ import {
   LogOut,
   Package,
   Play,
+  Star,
   Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import type { UserProfile } from '../lib/types';
+import { flairById } from '../lib/game';
 import {
   LEVEL_TITLES,
   VIBES,
@@ -34,6 +36,7 @@ interface ProfileViewProps {
 export function ProfileView({ profile, level, onLogout, onToggleSounds, onGoCrate }: ProfileViewProps) {
   const [gradA, gradB] = avatarGradient(profile.username);
   const unlockedTitles = LEVEL_TITLES.filter((item) => level.level >= item.level).length;
+  const activeFlair = profile.flairActive ? flairById(profile.flairActive) : undefined;
 
   const stats = [
     { label: 'Sounds discovered', value: profile.heard.length, icon: Ear },
@@ -42,6 +45,7 @@ export function ProfileView({ profile, level, onLogout, onToggleSounds, onGoCrat
     { label: 'WAVs downloaded', value: profile.stats.downloads, icon: Download },
     { label: 'Packs exported', value: profile.stats.exports, icon: FolderArchive },
     { label: 'Crates opened', value: profile.stats.cratesOpened, icon: Gift },
+    { label: 'Chests opened', value: profile.stats.chestsOpened, icon: Gift },
     { label: 'Quests claimed', value: profile.stats.questsDone, icon: Trophy },
     { label: 'Best streak', value: profile.longestStreak, icon: Flame },
   ];
@@ -65,6 +69,11 @@ export function ProfileView({ profile, level, onLogout, onToggleSounds, onGoCrat
             <p>
               Digging since {formatDate(profile.createdAt)}
               <span className="profile-rank-pill">LV {level.level} · {level.title}</span>
+              {activeFlair && (
+                <span className={`flair-pill flair-${activeFlair.id}`}>
+                  <Star size={12} fill="currentColor" /> {activeFlair.name}
+                </span>
+              )}
             </p>
           </div>
         </div>

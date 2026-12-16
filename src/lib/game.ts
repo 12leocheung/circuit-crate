@@ -1,7 +1,11 @@
 import type {
+  ChestStacks,
+  ChestTier,
   CrateItem,
+  CrateKind,
   DailyQuestState,
   DailyState,
+  FlairId,
   Rarity,
   SealedOrder,
   SfxName,
@@ -40,6 +44,24 @@ export const AUDITION_BASE = 20;
 export const AUDITION_LEVEL_BONUS_MAX = 15;
 export const AUDITION_REFILL_COST = 15;
 export const AUDITION_REFILL_AMOUNT = 5;
+/** Paid audition refills are capped per day so shards cannot buy endless digging. */
+export const AUDITION_REFILL_MAX = 2;
+
+/** Shop prices. */
+export const RARE_CRATE_COST = 85;
+export const GOLDEN_CHARM_COST = 40;
+export const CRATE_COSTS: Record<CrateKind, number> = {
+  daily: 0,
+  extra: PAID_CRATE_COST,
+  rare: RARE_CRATE_COST,
+};
+
+/** Dig chests: only new auditions can drop one, and only a few per day. */
+export const CHEST_DROP_DAILY_CAP = 3;
+export const CHEST_BASE_CHANCE = 0.1;
+export const CHEST_PITY_STEP = 0.03;
+export const CHEST_HARD_PITY = 14;
+export const CHEST_GOLDEN_CHANCE = 0.12;
 
 export const XP_PREVIEW = 5;
 export const XP_SAVE_BASE = 12;
@@ -195,6 +217,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: 'gift', target: 1, xp: 15, shards: 10, metric: (p) => p.stats.cratesOpened,
   },
   {
+    id: 'chests-5', title: 'Chest hunter', description: 'Open 5 dig chests.',
+    icon: 'gift', target: 5, xp: 20, shards: 20, metric: (p) => p.stats.chestsOpened,
+  },
+  {
     id: 'heard-10', title: 'Open ears', description: 'Discover 10 different sounds.',
     icon: 'headphones', target: 10, xp: 15, shards: 10, metric: (p) => p.heard.length,
   },
@@ -326,6 +352,84 @@ export function orderProgress(profile: Pick<UserProfile, 'orderTier' | 'crate'>)
 }
 
 /* ------------------------------------------------------------------ */
+/* Dig chests and the shard shop                                       */
+/* ------------------------------------------------------------------ */
+
+export interface ChestReward {
+  kind: 'shards' | 'xp' | 'auditions';
+  amount: number;
+  label: string;
+  jackpot?: boolean;
+}
+
+interface ChestRewardDef extends ChestReward {
+  weight: number;
+}
+
+const CHEST_REWARD_TABLE: Record<ChestTier, ChestRewardDef[]> = {
+  standard: [
+    { kind: 'shards', amount: 8, label: '+8 shards', weight: 30 },
+    { kind: 'shards', amount: 15, label: '+15 shards', weight: 18 },
+    { kind: 'shards', amount: 25, label: '+25 shards', weight: 8 },
+    { kind: 'xp', amount: 15, label: '+15 XP', weight: 20 },
+    { kind: 'auditions', amount: 1, label: '+1 audition today', weight: 16 },
+    { kind: 'shards', amount: 60, label: 'JACKPOT · +60 shards', weight: 8, jackpot: true },
+  ],
+  golden: [
+    { kind: 'shards', amount: 30, label: '+30 shards', weight: 28 },
+    { kind: 'shards', amount: 55, label: '+55 shards', weight: 22 },
+    { kind: 'shards', amount: 90, label: '+90 shards', weight: 8 },
+    { kind: 'xp', amount: 35, label: '+35 XP', weight: 18 },
+    { kind: 'auditions', amount: 2, label: '+2 auditions today', weight: 14 },
+    { kind: 'shards', amount: 150, label: 'JACKPOT · +150 shards', weight: 10, jackpot: true },
+  ],
+};
+
+export function rollChestReward(tier: ChestTier, rng: () => number = Math.random): ChestReward {
+  const table = CHEST_REWARD_TABLE[tier];
+  const total = table.reduce((sum, item) => sum + item.weight, 0);
+  let roll = rng() * total;
+  for (const item of table) {
+    roll -= item.weight;
+    if (roll < 0) {
+      return { kind: item.kind, amount: item.amount, label: item.label, jackpot: item.jackpot };
+    }
+  }
+  const last = table[table.length - 1];
+  return { kind: last.kind, amount: last.amount, label: last.label, jackpot: last.jackpot };
+}
+
+export interface FlairDef {
+  id: FlairId;
+  name: string;
+  blurb: string;
+  price: number;
+}
+
+export const FLAIRS: FlairDef[] = [
+  { id: 'lucky-digger', name: 'Lucky Digger', blurb: 'For the ones who always find a chest.', price: 120 },
+  { id: 'crate-mogul', name: 'Crate Mogul', blurb: 'Big spender. Bigger stash.', price: 240 },
+  { id: 'neon-legend', name: 'Neon Legend', blurb: 'The rarest title in the shop window.', price: 400 },
+];
+
+export function flairById(id: string): FlairDef | undefined {
+  return FLAIRS.find((item) => item.id === id);
+}
+
+/** Chests found today out of the daily cap. */
+export function chestsFoundToday(profile: Pick<UserProfile, 'daily'>): number {
+  return Math.max(0, Math.min(CHEST_DROP_DAILY_CAP, profile.daily.chestsFound || 0));
+}
+
+export function chestsWaiting(profile: Pick<UserProfile, 'chests'>): number {
+  return Math.max(0, profile.chests.standard || 0) + Math.max(0, profile.chests.golden || 0);
+}
+
+export function refillsLeftToday(profile: Pick<UserProfile, 'daily'>): number {
+  return Math.max(0, AUDITION_REFILL_MAX - Math.max(0, profile.daily.refillsBought || 0));
+}
+
+/* ------------------------------------------------------------------ */
 /* Profile creation and daily state                                    */
 /* ------------------------------------------------------------------ */
 
@@ -343,6 +447,9 @@ function freshDaily(day: string): DailyState {
     bonusClaimed: false,
     auditionsUsed: 0,
     auditionBonus: 0,
+    refillsBought: 0,
+    chestsFound: 0,
+    chestPity: 0,
   };
 }
 
@@ -364,16 +471,22 @@ export function createProfile(username: string, now: number = Date.now()): UserP
     heard: [],
     downloadedIds: [],
     openedCrateIds: [],
+    rewardedSaveIds: [],
     achievements: [],
     uiSounds: true,
     onboardingDismissed: false,
     orderTier: 1,
     sealedOrders: [],
+    chests: { standard: 0, golden: 0 },
+    goldenCharm: false,
+    flairOwned: [],
+    flairActive: null,
     stats: {
       previews: 0,
       downloads: 0,
       exports: 0,
       cratesOpened: 0,
+      chestsOpened: 0,
       questsDone: 0,
       totalSaved: 0,
       listenSeconds: 0,
@@ -390,6 +503,7 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
   const base = createProfile(typeof data.username === 'string' && data.username ? data.username : username, typeof data.createdAt === 'number' ? data.createdAt : Date.now());
   const stats = { ...base.stats, ...(data.stats && typeof data.stats === 'object' ? data.stats : {}) };
   if (!Array.isArray(stats.savedVibes)) stats.savedVibes = [];
+  if (!Number.isFinite(Number(stats.chestsOpened))) stats.chestsOpened = 0;
   const rawDaily = data.daily && typeof data.daily === 'object' ? data.daily : base.daily;
   const daily: DailyState = {
     ...base.daily,
@@ -399,6 +513,9 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     quests: Array.isArray(rawDaily.quests) && rawDaily.quests.length ? rawDaily.quests : base.daily.quests,
     auditionsUsed: Number.isFinite(Number(rawDaily.auditionsUsed)) ? Math.max(0, Math.floor(Number(rawDaily.auditionsUsed))) : 0,
     auditionBonus: Number.isFinite(Number(rawDaily.auditionBonus)) ? Math.max(0, Math.floor(Number(rawDaily.auditionBonus))) : 0,
+    refillsBought: Number.isFinite(Number(rawDaily.refillsBought)) ? Math.max(0, Math.floor(Number(rawDaily.refillsBought))) : 0,
+    chestsFound: Number.isFinite(Number(rawDaily.chestsFound)) ? Math.max(0, Math.floor(Number(rawDaily.chestsFound))) : 0,
+    chestPity: Number.isFinite(Number(rawDaily.chestPity)) ? Math.max(0, Math.floor(Number(rawDaily.chestPity))) : 0,
   };
   const sealedOrders: SealedOrder[] = Array.isArray(data.sealedOrders)
     ? data.sealedOrders.flatMap((item) => {
@@ -415,6 +532,25 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     : [];
   const rawOrderTier = Math.floor(Number(data.orderTier));
   const orderTier = Number.isFinite(rawOrderTier) ? Math.max(1, Math.min(PACK_ORDERS.length + 1, rawOrderTier)) : 1;
+  const crate: CrateItem[] = Array.isArray(data.crate) ? data.crate : [];
+  const chestCount = (value: unknown) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(99, Math.floor(Number(value)))) : 0);
+  const rawChests = (data.chests && typeof data.chests === 'object' ? data.chests : {}) as Partial<ChestStacks>;
+  const chests: ChestStacks = { standard: chestCount(rawChests.standard), golden: chestCount(rawChests.golden) };
+  const rewardedSet = new Set<string>(
+    Array.isArray(data.rewardedSaveIds) ? data.rewardedSaveIds.filter((id): id is string => typeof id === 'string') : [],
+  );
+  for (const item of crate) {
+    if (item && typeof item.id === 'string') rewardedSet.add(item.id);
+  }
+  const rewardedSaveIds = Array.from(rewardedSet).slice(-4000);
+  const knownFlairs = new Set<string>(FLAIRS.map((item) => item.id));
+  const flairOwned: FlairId[] = Array.isArray(data.flairOwned)
+    ? Array.from(new Set(data.flairOwned.filter((id): id is FlairId => typeof id === 'string' && knownFlairs.has(id))))
+    : [];
+  const flairActive: FlairId | null =
+    typeof data.flairActive === 'string' && flairOwned.includes(data.flairActive as FlairId)
+      ? (data.flairActive as FlairId)
+      : null;
   const profile: UserProfile = {
     ...base,
     ...data,
@@ -428,10 +564,15 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     onboardingDismissed: data.onboardingDismissed === true,
     orderTier,
     sealedOrders,
-    crate: Array.isArray(data.crate) ? data.crate : [],
+    crate,
     heard: Array.isArray(data.heard) ? data.heard : [],
     downloadedIds: Array.isArray(data.downloadedIds) ? data.downloadedIds : [],
     openedCrateIds: Array.isArray(data.openedCrateIds) ? data.openedCrateIds : [],
+    rewardedSaveIds,
+    chests,
+    goldenCharm: data.goldenCharm === true,
+    flairOwned,
+    flairActive,
     achievements: Array.isArray(data.achievements) ? data.achievements : [],
     packName: typeof data.packName === 'string' && data.packName.trim() ? data.packName.slice(0, 32) : base.packName,
     stats,
@@ -510,6 +651,13 @@ export interface CommitResult {
     auditionBonus?: number;
     orderTier?: number;
     orderTitle?: string;
+    chestDrop?: ChestTier;
+    charmUsed?: boolean;
+    chestReward?: ChestReward;
+    chestTier?: ChestTier;
+    repeatSave?: boolean;
+    crateKind?: CrateKind;
+    flair?: FlairId;
   };
   streak?: { changed: boolean; increased: boolean; streak: number };
 }
@@ -604,10 +752,30 @@ export function recordPreview(
     return fail(
       profile,
       'auditions',
-      `You are out of auditions for today. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions, or come back tomorrow.`,
+      `You are out of auditions for today. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig or the Shop, or come back tomorrow.`,
     );
   }
-  if (costsAudition) next.daily.auditionsUsed += 1;
+  let chestDrop: ChestTier | undefined;
+  let charmUsed = false;
+  if (costsAudition) {
+    next.daily.auditionsUsed += 1;
+    // Only new sounds can drop a chest, and only up to the daily cap.
+    if (next.daily.chestsFound < CHEST_DROP_DAILY_CAP) {
+      const chance = Math.min(0.6, CHEST_BASE_CHANCE + next.daily.chestPity * CHEST_PITY_STEP);
+      const forced = next.daily.chestPity + 1 >= CHEST_HARD_PITY;
+      if (forced || Math.random() < chance) {
+        const golden = next.goldenCharm || Math.random() < CHEST_GOLDEN_CHANCE;
+        charmUsed = next.goldenCharm;
+        if (next.goldenCharm) next.goldenCharm = false;
+        chestDrop = golden ? 'golden' : 'standard';
+        next.chests[chestDrop] = (next.chests[chestDrop] || 0) + 1;
+        next.daily.chestsFound += 1;
+        next.daily.chestPity = 0;
+      } else {
+        next.daily.chestPity += 1;
+      }
+    }
+  }
   next.stats.previews += 1;
   next.daily.listenedCount += 1;
   if (!next.daily.listenedIds.includes(sound.id)) next.daily.listenedIds.push(sound.id);
@@ -628,6 +796,8 @@ export function recordPreview(
   return settle(profile, next, rewards, rewards.length ? 'New sound discovered' : '', undefined, {
     newDiscovery: Boolean(revealedRarity),
     revealedRarity,
+    chestDrop,
+    charmUsed,
   });
 }
 
@@ -651,6 +821,7 @@ export function saveSound(profile: UserProfile, sound: Sound, day: string = dayK
 
   const next = structuredClone(profile);
   ensureDaily(next, day);
+  if (!Array.isArray(next.rewardedSaveIds)) next.rewardedSaveIds = [];
   const rarity: Rarity = rarityFor(sound.id);
   const vibe: VibeId = vibeFor(sound);
   const item: CrateItem = {
@@ -660,13 +831,23 @@ export function saveSound(profile: UserProfile, sound: Sound, day: string = dayK
     savedAt: Date.now(),
   };
   next.crate.push(item);
-  next.daily.saved += 1;
-  next.stats.totalSaved += 1;
-  if (!next.stats.savedVibes.includes(vibe)) next.stats.savedVibes.push(vibe);
 
-  const rm = RARITY_META[rarity];
-  const rewards: RewardLine[] = [{ xp: XP_SAVE_BASE + rm.xpBonus, shards: rm.shards, reason: 'Saved to crate' }];
-  return settle(profile, next, rewards, 'Saved to crate', 'save', { newItem: item });
+  // A sound pays its save reward only the first time. Removing and re-adding it
+  // still works for pack building, but it cannot be farmed for shards or XP.
+  const repeatSave = next.rewardedSaveIds.includes(sound.id);
+  const rewards: RewardLine[] = [];
+  if (!repeatSave) {
+    next.rewardedSaveIds.push(sound.id);
+    if (next.rewardedSaveIds.length > 4000) {
+      next.rewardedSaveIds.splice(0, next.rewardedSaveIds.length - 4000);
+    }
+    next.daily.saved += 1;
+    next.stats.totalSaved += 1;
+    if (!next.stats.savedVibes.includes(vibe)) next.stats.savedVibes.push(vibe);
+    const rm = RARITY_META[rarity];
+    rewards.push({ xp: XP_SAVE_BASE + rm.xpBonus, shards: rm.shards, reason: 'Saved to crate' });
+  }
+  return settle(profile, next, rewards, repeatSave ? '' : 'Saved to crate', 'save', { newItem: item, repeatSave });
 }
 
 export function removeSound(profile: UserProfile, soundId: string): CommitResult {
@@ -755,22 +936,23 @@ export function touchStreak(profile: UserProfile, day: string = dayKey()): Commi
   return { ...settle(profile, next, [], '', undefined), streak };
 }
 
-export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, wantFree: boolean, day: string = dayKey()): CommitResult {
+export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, kind: CrateKind = 'daily', day: string = dayKey()): CommitResult {
   const next = structuredClone(profile);
   ensureDaily(next, day);
-  const isFree = next.lastCrateDay !== day;
-  if (wantFree && !isFree) {
-    return fail(profile, 'used', 'Today’s free crate is already open. Extra crates cost 25 shards.');
+  const isFree = kind === 'daily';
+  const cost = CRATE_COSTS[kind] ?? PAID_CRATE_COST;
+  if (isFree && next.lastCrateDay === day) {
+    return fail(profile, 'used', 'Today’s free crate is already open. Extra crates cost 25 shards in the Shop.');
   }
-  let cost = 0;
-  if (!isFree) {
-    if (next.shards < PAID_CRATE_COST) {
-      return fail(profile, 'shards', `You need ${PAID_CRATE_COST} shards to open another crate.`);
-    }
-    next.shards -= PAID_CRATE_COST;
-    cost = PAID_CRATE_COST;
+  if (!isFree && next.shards < cost) {
+    const name = kind === 'rare' ? 'Rare Crate' : 'Mystery Crate';
+    return fail(profile, 'shards', `A ${name} costs ${cost} shards. You have ${next.shards}.`);
   }
-  next.lastCrateDay = day;
+  if (isFree) {
+    next.lastCrateDay = day;
+  } else {
+    next.shards -= cost;
+  }
   next.daily.crateOpened = true;
   next.stats.cratesOpened += 1;
   if (!next.heard.includes(sound.id)) next.heard.push(sound.id);
@@ -778,25 +960,113 @@ export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, want
   if (next.openedCrateIds.length > 800) {
     next.openedCrateIds.splice(0, next.openedCrateIds.length - 800);
   }
-  const rewards: RewardLine[] = [{ xp: XP_CRATE, shards: 0, reason: cost > 0 ? 'Mystery Crate opened' : 'Daily crate opened' }];
-  return settle(profile, next, rewards, cost > 0 ? 'Mystery Crate opened' : 'Daily crate opened', 'crate', {
+  const label = isFree ? 'Daily crate opened' : kind === 'rare' ? 'Rare Crate opened' : 'Mystery Crate opened';
+  const rewards: RewardLine[] = [{ xp: XP_CRATE, shards: 0, reason: label }];
+  return settle(profile, next, rewards, label, 'crate', {
     cost,
     wasFree: isFree,
+    crateKind: kind,
   });
 }
 
 export function buyAuditions(profile: UserProfile, day: string = dayKey()): CommitResult {
   const next = structuredClone(profile);
   ensureDaily(next, day);
+  if (next.daily.refillsBought >= AUDITION_REFILL_MAX) {
+    return fail(
+      profile,
+      'limit',
+      `Daily limit reached: you bought ${AUDITION_REFILL_MAX} audition refills today. They return tomorrow.`,
+    );
+  }
   if (next.shards < AUDITION_REFILL_COST) {
     return fail(profile, 'shards', `You need ${AUDITION_REFILL_COST} shards to trade for +${AUDITION_REFILL_AMOUNT} auditions.`);
   }
   next.shards -= AUDITION_REFILL_COST;
+  next.daily.refillsBought += 1;
   next.daily.auditionBonus += AUDITION_REFILL_AMOUNT;
   return settle(profile, next, [], '', 'reward', {
     cost: AUDITION_REFILL_COST,
     auditionBonus: AUDITION_REFILL_AMOUNT,
   });
+}
+
+/** Open one dig chest. The reward is rolled here and shown by the slot machine. */
+export function openChest(
+  profile: UserProfile,
+  tier: ChestTier,
+  day: string = dayKey(),
+  rng: () => number = Math.random,
+): CommitResult {
+  const next = structuredClone(profile);
+  ensureDaily(next, day);
+  if (!next.chests) next.chests = { standard: 0, golden: 0 };
+  if ((next.chests[tier] || 0) <= 0) {
+    return fail(
+      profile,
+      'no-chest',
+      `You have no ${tier === 'golden' ? 'Golden ' : ''}chests to open. New auditions in Dig can drop one.`,
+    );
+  }
+  next.chests[tier] -= 1;
+  next.stats.chestsOpened += 1;
+  const reward = rollChestReward(tier, rng);
+  const rewards: RewardLine[] = [];
+  if (reward.kind === 'shards') {
+    rewards.push({ xp: 0, shards: reward.amount, reason: reward.jackpot ? 'Chest jackpot' : 'Chest opened' });
+  } else if (reward.kind === 'xp') {
+    rewards.push({ xp: reward.amount, shards: 0, reason: 'Chest opened' });
+  } else {
+    next.daily.auditionBonus += reward.amount;
+  }
+  return settle(profile, next, rewards, 'Chest opened', undefined, {
+    chestReward: reward,
+    chestTier: tier,
+  });
+}
+
+/** Buy a Golden Charm: the next dig chest becomes a Golden Chest. */
+export function buyGoldenCharm(profile: UserProfile): CommitResult {
+  if (profile.goldenCharm) {
+    return fail(profile, 'owned', 'You already have a Golden Charm ready. Your next dig chest will be Golden.');
+  }
+  if (profile.shards < GOLDEN_CHARM_COST) {
+    return fail(profile, 'shards', `A Golden Charm costs ${GOLDEN_CHARM_COST} shards. You have ${profile.shards}.`);
+  }
+  const next = structuredClone(profile);
+  next.shards -= GOLDEN_CHARM_COST;
+  next.goldenCharm = true;
+  return settle(profile, next, [], '', 'reward', { cost: GOLDEN_CHARM_COST });
+}
+
+/** Buy a shop title. It is worn straight away. */
+export function buyFlair(profile: UserProfile, flairId: FlairId): CommitResult {
+  const def = flairById(flairId);
+  if (!def) return fail(profile, 'missing', 'That title is not in the shop.');
+  if (profile.flairOwned.includes(flairId)) {
+    return fail(profile, 'owned', `You already own ${def.name}.`);
+  }
+  if (profile.shards < def.price) {
+    return fail(profile, 'shards', `${def.name} costs ${def.price} shards. You have ${profile.shards}.`);
+  }
+  const next = structuredClone(profile);
+  next.shards -= def.price;
+  next.flairOwned = [...next.flairOwned, flairId];
+  next.flairActive = flairId;
+  return settle(profile, next, [], '', 'reward', { cost: def.price, flair: flairId });
+}
+
+/** Wear an owned title, or take it off with null. */
+export function equipFlair(profile: UserProfile, flairId: FlairId | null): CommitResult {
+  if (flairId !== null && !profile.flairOwned.includes(flairId)) {
+    return fail(profile, 'missing', 'Buy this title before you wear it.');
+  }
+  if (profile.flairActive === flairId) {
+    return { next: profile, rewards: [], levels: [], unlocked: [], actionLabel: '' };
+  }
+  const next = structuredClone(profile);
+  next.flairActive = flairId;
+  return settle(profile, next, [], '', 'click');
 }
 
 export function sealOrder(profile: UserProfile, day: string = dayKey()): CommitResult {

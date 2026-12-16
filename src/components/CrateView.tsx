@@ -502,7 +502,7 @@ export function CrateView({
             <ol className="help-steps">
               <li>
                 <span>1</span>
-                <div><strong>Dig and save.</strong><small>Audition sealed sounds in Dig (each new sound costs 1 audition). Add the keepers to your crate. Each save earns XP and shards.</small></div>
+                <div><strong>Dig and save.</strong><small>Audition sealed sounds in Dig (each new sound costs 1 audition and can drop a chest). Add the keepers to your crate. The first save of each sound earns XP and shards.</small></div>
               </li>
               <li>
                 <span>2</span>
@@ -523,7 +523,7 @@ export function CrateView({
                 <li>Components converts WAVs to 48 kHz mono 16-bit when sending them, so these files are already in the target format.</li>
                 <li>WAVs are made from public preview streams. They are ready to use, but they are not lossless copies of the original uploads.</li>
                 <li>Rarity (Common to Legendary) is a collectible style for the game. It stays sealed until you audition a sound, and it does not measure audio quality.</li>
-                <li>You get 20 auditions a day, plus 1 per level. Each new sound costs 1 audition. Replays are free. 15 shards buy 5 more auditions, and Mystery Crate finds arrive revealed. Fill a pack order, then seal it for the reward.</li>
+                <li>You get 20 auditions a day, plus 1 per level. Each new sound costs 1 audition. Replays are free. New auditions can drop a chest (up to 3 a day). 15 shards buy 5 more auditions, up to 2 refills a day. Spend shards in the Shop on crates, a Golden Charm and titles. Fill a pack order, then seal it for the reward.</li>
                 <li>Sound credits live in <code>attribution.txt</code>. Keep that file with your pack and check each licence before you release music.</li>
               </ul>
             </div>

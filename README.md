@@ -4,7 +4,7 @@
 
 **Live site:** https://12leocheung.github.io/circuit-crate/
 
-Search millions of openly licensed sounds, spend your daily auditions carefully, keep the best in a 64-slot crate, seal pack orders, and export a ready-to-load Circuit Tracks pack as 48 kHz, 16-bit mono WAV files.
+Search millions of openly licensed sounds, spend your daily auditions carefully, keep the best in a 64-slot crate, pop open chests, spend shards in the Shop, seal pack orders, and export a ready-to-load Circuit Tracks pack as 48 kHz, 16-bit mono WAV files.
 
 ---
 
@@ -12,11 +12,14 @@ Search millions of openly licensed sounds, spend your daily auditions carefully,
 
 - **Local username and password login.** Create an account in the browser, log out, and pick up your pack later. Accounts use PBKDF2-SHA256 (150,000 iterations) and stay in this browser's `localStorage`. There is no server, no email, no password reset and no cross-device sync. Use a password you do not reuse.
 - **A huge live library.** Search audio through the [Openverse API](https://api.openverse.org/v1/audio/) (no API key needed). It indexes about **5.26 million** audio files; the default Freesound filter covers about 592k samples. Switch between Freesound, Wikimedia Commons, Jamendo and all three. Filter by length and by commercial-use + remix licences.
-- **Auditions: limited listening with a reveal.** Each new Freesound or Wikimedia sound costs **1 audition** to preview; replaying a sound you already heard is free. You get **20 auditions a day plus 1 per level** (up to +15). Rarity is hidden ("Sealed") on new cards until you audition them, so every listen is a small reveal. Jamendo stays free to stream because it cannot be saved. Trade **15 shards for +5 auditions** any time today. Mystery Crate finds arrive already revealed.
+- **Auditions: limited listening with a reveal.** Each new Freesound or Wikimedia sound costs **1 audition** to preview; replaying a sound you already heard is free. You get **20 auditions a day plus 1 per level** (up to +15). Rarity is hidden ("Sealed") on new cards until you audition them, so every listen is a small reveal. Jamendo stays free to stream because it cannot be saved. Trade **15 shards for +5 auditions** in Dig or the Shop, up to **2 refills a day**. Mystery Crate finds arrive already revealed.
+- **Dig chests with a slot-machine reveal.** Each new audition has a **10% base chance** to drop a chest; each dry audition adds 3% and the 14th is guaranteed. Only new sounds can drop chests, never replays, and at most **3 chests drop per day**. Keep a chest for later or open it straight away: a three-reel slot machine spins and pays out when three symbols line up. Standard Chests pay shards, XP or +1 audition, with an 8% jackpot. Golden Chests are bigger and appear on 12% of drops (or always with a Golden Charm).
+- **The Shard Shop.** Shards are the game's credits. Spend them in the Shop on a **Mystery Crate** (25 shards, random revealed sound), a **Rare Crate** (85 shards, guaranteed Rare, Epic or Legendary sound), an **Audition Refill** (15 shards, +5 auditions), a **Golden Charm** (40 shards, makes your next dig chest Golden), and three wearable **profile titles** (120 / 240 / 400 shards).
+- **Limits that keep shards worth earning.** You cannot scroll and play forever for credits: save rewards pay **once per sound** (removing and re-adding a sound works but pays nothing), chests only drop from new auditions and are capped at 3 a day, paid audition refills are capped at 2 a day, and nothing costs real money.
 - **Listen and download.** Stream previews in a persistent player bar. Supported sources (Freesound, Wikimedia Commons) convert to Circuit-ready WAV in the browser, one at a time or as a ZIP pack. You must audition a sound before you can save it to the crate.
 - **A real pack builder.** 64 slots, 196.6 seconds total, 98.3 seconds per sample. Tracks slots used, sample time used, and WAV target format. Rename the pack, remove sounds, export `*.zip` with `pack-info.txt` and `attribution.txt`.
 - **Pack orders: the win goals.** Five tiers on the way to a full pack (8 → 18 → 32 → 48 → 64 slots), each asking for more sound types and Rare-or-better finds. Check progress in Dig or Crate; when the checklist is complete, seal the order for XP and shards. Sealing all five makes you a Circuit Legend.
-- **The game layer.** XP, levels and seven digger titles, shards, a daily streak, three daily quests plus a sweep bonus, a free daily Mystery Crate (25 shards for extra crates), 14 badges, UI sound effects, confetti, reveal and level-up celebrations, and a "rare find" rarity style.
+- **The game layer.** XP, levels and seven digger titles, shards, a daily streak, three daily quests plus a sweep bonus, a free daily Mystery Crate, the Shard Shop, dig chests, 15 badges, UI sound effects, confetti, chest-drop, slot-machine, reveal and level-up celebrations, and a "rare find" rarity style.
 
 ## Circuit Tracks format
 
@@ -51,30 +54,52 @@ The game layer is based on established reward and motivation research, adapted s
 
 | What the research says | What Circuit Crate does |
 | --- | --- |
-| **Scarcity and meaningful choices make a game fun; unlimited free actions remove tension.** (Design choice, supported by the research below.) | Auditions are the scarce resource: 20 a day plus 1 per level, with a paid shard refill. Every new sound costs one, rarity stays sealed until you listen, and you must audition before you can save. You cannot simply listen to all 240 results; you choose which sealed sounds deserve your ears. |
+| **Scarcity and meaningful choices make a game fun; unlimited free actions remove tension.** (Design choice, supported by the research below.) | Auditions are the scarce resource: 20 a day plus 1 per level, with at most two paid refills a day. Every new sound costs one, rarity stays sealed until you listen, and you must audition before you can save. Chests can only drop from new auditions (max 3 a day) and a sound pays its save reward once, so cruising through replays or remove-and-re-add loops cannot farm shards. You choose which sealed sounds deserve your ears. |
 | **Player-centred reward schedules** beat one-size-fits-all ones. Nagle et al. (2014) found that reward scheduling affects enjoyment and performance, and that matching the schedule to player preference matters. | Every useful action pays out immediately, but amounts vary: rarer-style finds give more XP and shards (Common 5 up to Legendary 30). Rarity is a deterministic hash of the sound ID and is **cosmetic — it does not judge audio quality**. Players choose their own pace: dig, audition, save, download or claim quests. |
-| **Random rewards need clear presentation and perceived fairness.** Yin & Xiao (CHI 2022) studied random reward mechanisms and found that presentation (visual, audio, ritual) shapes expectations, and that low-cost or low-value rewards can feel disappointing if oversold. | The Mystery Crate has a short shake-then-reveal ritual, a colour-coded card, and auto-plays the sound straight after the reveal so the reward is useful right away. A free crate is given every day; extra crates cost only earned shards (25), never real money. The odds are fixed and stated below. |
+| **Random rewards need clear presentation and perceived fairness.** Yin & Xiao (CHI 2022) studied random reward mechanisms and found that presentation (visual, audio, ritual) shapes expectations, and that low-cost or low-value rewards can feel disappointing if oversold. | The Mystery Crate has a short shake-then-reveal ritual, a colour-coded card, and auto-plays the sound straight after the reveal so the reward is useful right away. Dig chests get a full drop moment and a three-reel slot-machine spin with ticks, reel stops, a matching-symbol win and confetti. A free crate is given every day; everything else costs only earned shards, never real money. All odds are fixed and stated below. |
 | **Engagement rewards can help or feel like "daily pests".** Frommel & Mandryk (CHI PLAY 2022) describe how daily quests and login rewards can motivate players, but also feel like dark patterns or pressure when designed harshly. | Three short quests a day, each completable in a few minutes of normal digging. No countdown timers, no paid currency, no "punishment" that removes XP, shards or sounds. Missing a day only resets the streak counter; the best streak is kept. The sweep bonus is extra, not required. |
-| **Daily bonuses work best as a small ritual with an opt-in bonus.** Grosso (Game Developer, 2016) recommends a free daily reward, a streak, an element of randomness and a mini-game feel. | The free daily Mystery Crate is the "welcome back" gift. The streak is visible in the top bar and on Quests. A second, optional crate offers a reason to spend shards. |
+| **Daily bonuses work best as a small ritual with an opt-in bonus.** Grosso (Game Developer, 2016) recommends a free daily reward, a streak, an element of randomness and a mini-game feel. | The free daily Mystery Crate is the "welcome back" gift. The streak is visible in the top bar and on Quests. The Shard Shop gives shards a clear purpose: crates, an audition refill, a Golden Charm and long-term titles to save for. |
 | **Good quests have clear objectives, quantity and variety, with visible progress.** Roblox's quest-design guidance stresses clear goals, varied tasks and readable progression. | Each quest states the task and target ("Audition 5 new sounds", "Download 1 sample…"), shows a progress bar, and has one **Claim loot** button. Quests rotate daily across auditioning, listening, collecting, downloading and crate-opening. Pack orders give the mid- and long-term win condition with a visible checklist, and badges track milestones (10, 25, 64 saves, 5 WAVs, 10/50/150 discoveries, and more). |
-| **"Juice" makes actions feel good.** | Animated waveform play buttons, a live player bar with scrubber, instant toasts for XP/shards/badges/quests, confetti on rare reveals and level-ups, a full-screen level-up moment, optional synth sound effects, and meters that fill as the pack comes together. |
+| **"Juice" makes actions feel good.** | Animated waveform play buttons, a live player bar with scrubber, instant toasts for XP/shards/badges/quests, confetti on rare reveals, chest wins and level-ups, a bouncing chest drop moment, the spinning slot-machine chest reveal, a full-screen level-up moment, optional synth sound effects, and meters that fill as the pack comes together. |
 
-**Mystery Crate rarity odds:** Common 50%, Uncommon 28%, Rare 14%, Epic 6%, Legendary 2%. These labels are collectible style only. The crate picks a real Freesound sound for a rotating theme; the free daily crate is deterministic per user per day, and extra crates are random.
+**Mystery Crate rarity odds:** Common 50%, Uncommon 28%, Rare 14%, Epic 6%, Legendary 2%. These labels are collectible style only. The crate picks a real Freesound sound for a rotating theme; the free daily crate is deterministic per user per day, and extra crates are random. The **Rare Crate** (85 shards) only picks from the Rare, Epic and Legendary group (22% of sounds).
+
+**Dig chest odds:** Each new audition rolls for a chest while fewer than 3 have dropped today. Base chance is 10% + 3% for each dry audition since the last chest (capped at 60%); a dry streak is guaranteed to end by the 14th audition. Replays never roll. A drop is Golden with 12% chance, or always while a Golden Charm is active (the charm is then used up).
+
+| Chest | Reward | Chance |
+| --- | --- | --- |
+| Standard | 8 shards | 30% |
+| Standard | 15 shards | 18% |
+| Standard | 25 shards | 8% |
+| Standard | 15 XP | 20% |
+| Standard | +1 audition today | 16% |
+| Standard | **Jackpot: 60 shards** | 8% |
+| Golden | 30 shards | 28% |
+| Golden | 55 shards | 22% |
+| Golden | 90 shards | 8% |
+| Golden | 35 XP | 18% |
+| Golden | +2 auditions today | 14% |
+| Golden | **Jackpot: 150 shards** | 10% |
 
 **Reward values**
 
-- Audition a new sound (costs 1 audition): **+5 XP**
-- Save a new sound (after auditioning): **+12 XP** + rarity shards (5 / 8 / 12 / 18 / 30) + rarity XP (0 / 3 / 6 / 10 / 15)
+- Audition a new sound (costs 1 audition): **+5 XP**; may drop a dig chest
+- Save a new sound (after auditioning): **+12 XP** + rarity shards (5 / 8 / 12 / 18 / 30) + rarity XP (0 / 3 / 6 / 10 / 15). **First save only** — later saves of the same sound pay nothing
 - Seal a pack order: **70 / 110 / 160 / 230 / 350 XP** and **45 / 65 / 90 / 130 / 200 shards** for tiers 1–5
-- Buy auditions: **15 shards for +5 auditions** (today only)
-- Open a Mystery Crate: **+12 XP**; free crate daily, extra crates **25 shards**
+- Shop — Audition Refill: **15 shards for +5 auditions today** (max **2 refills per day**, so +10 auditions)
+- Shop — Mystery Crate: **25 shards**, one random sound, already revealed
+- Shop — Rare Crate: **85 shards**, one random Rare-or-better sound, already revealed
+- Shop — Golden Charm: **40 shards**, your next dig chest becomes Golden (one at a time, lasts until used)
+- Shop — Titles: Lucky Digger **120**, Crate Mogul **240**, Neon Legend **400** shards (wear one on your profile)
+- Open a Mystery Crate: **+12 XP**; free crate daily
+- Open a dig chest: rewards from the chest table above; **max 3 drops per day**, new auditions only
 - Download a WAV: **+8 XP**
 - Export a pack: **+5 XP**, plus **+20 XP and +15 shards** for the first export of the day
 - Level up: **+20 shards** and **+1 daily audition** (up to +15 at level 16); XP needed for the next level is 80, then +40 per level
 - Daily quest claims: XP and shards as shown on each quest; sweep bonus **+15 XP, +20 shards**
-- Badges: XP and shards as shown on each badge
+- Badges: XP and shards as shown on each of the **15** badges
 
-Titles unlock at levels 1, 3, 5, 7, 10, 14 and 20, from Bedroom Digger to Circuit Legend.
+Level titles unlock at levels 1, 3, 5, 7, 10, 14 and 20, from Bedroom Digger to Circuit Legend. Shop titles are extra cosmetic flair you buy and wear.
 
 **Accessibility and comfort:** every animation respects `prefers-reduced-motion`; UI sounds have a toggle in the top bar and on Profile; modals close with Escape, trap focus, and return focus; controls have visible focus rings and text labels.
 
@@ -111,18 +136,20 @@ The repository deploys with GitHub Actions Pages using [`.github/workflows/deplo
 ```
 src/
   lib/
-    api.ts          Openverse search URL + normalisation, Mystery Crate picker
+    api.ts          Openverse search URL + normalisation, crate picker (daily, extra, rare)
     auth.ts         Local PBKDF2 accounts, session restore
-    game.ts         Pure game rules: quests, badges, rewards, limits, pack naming
+    game.ts         Pure game rules: quests, badges, rewards, limits, chests, shop, pack naming
     util.ts         Hashing, rarity/vibe helpers, formatting, levels
     wav.ts          Preview fetch → 48 kHz mono 16-bit WAV
     exportPack.ts   ZIP builder, progress, pack-info.txt, attribution.txt
     sfx.ts          Tiny Web Audio synth for UI sounds
   hooks/            useGame, useSoundSearch, useAudioPlayer
-  components/       Auth, Dig, Crate, Quests, Profile, player, modals, cards
-  App.tsx           Auth gate, app shell, playback/download/crate orchestration
+  components/       Auth, Dig, Crate, Shop, Quests, Profile, player, cards, modals (crate reveal, chest drop, slot machine)
+  App.tsx           Auth gate, app shell, playback/download/crate/chest orchestration
   styles.css        Core design tokens, shell and Dig view
   styles-views.css  Crate, Quests, Profile, modals, toasts, responsive rules
+  game.css          Pack orders, auditions HUD, sealed cards, compact Dig header
+  shop.css          Shop, chest drop, slot machine and chest styles
 public/             Favicon and .nojekyll
 .github/workflows/  GitHub Pages deploy workflow
 docs/               Built site (generated; git-ignored)
@@ -136,6 +163,7 @@ docs/               Built site (generated; git-ignored)
 - Jamendo tracks cannot be added to the crate or converted to WAV (streaming-only, see above).
 - A full 64-slot export can take a minute or two because every sound is fetched, decoded and re-encoded on the device. Failed files are listed and skipped; the rest of the pack still exports.
 - Circuit Crate is an independent project. Novation and Circuit Tracks are trademarks of Focusrite Audio Engineering Ltd. This project is not affiliated with or endorsed by Novation.
+- Daily limits (auditions, chest drops, shop refills) reset at local midnight using the browser's clock. Like all progress, chests and shop items live in this browser's local storage.
 
 ## Credits
 

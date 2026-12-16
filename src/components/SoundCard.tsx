@@ -108,7 +108,7 @@ export function SoundCard({
             onClick={() => onPlay(sound)}
             aria-label={playLabel}
             aria-pressed={playing}
-            title={sealed ? (canAudition ? 'Audition this sound (costs 1 audition)' : 'Out of auditions for today') : undefined}
+            title={sealed ? (canAudition ? 'Audition this sound (costs 1 audition and can drop a chest)' : 'Out of auditions for today') : undefined}
           >
             {loadingPlay ? (
               <LoaderCircle size={22} className="spin" />
@@ -152,8 +152,8 @@ export function SoundCard({
                 onClick={() => onPlay(sound)}
                 title={
                   canAudition
-                    ? 'Audition this sound and reveal its rarity. Costs 1 audition.'
-                    : 'Out of auditions. Trade shards for +5 in the audition bar.'
+                    ? 'Audition this sound and reveal its rarity. Costs 1 audition and can drop a chest.'
+                    : 'Out of auditions. Trade 15 shards for +5 in Dig or the Shop.'
                 }
               >
                 {loadingPlay ? (
@@ -172,7 +172,7 @@ export function SoundCard({
                 className={`btn-card-save ${saved ? 'is-saved' : ''}`}
                 onClick={() => onSave(sound)}
                 disabled={saved}
-                title={saved ? 'Already in your crate' : 'Save to crate. You earn XP and shards, more for rarer finds.'}
+                title={saved ? 'Already in your crate' : 'Save to crate. The first save earns XP and shards, more for rarer finds.'}
               >
                 {saved ? <Check size={16} /> : <Plus size={16} />}
                 {saved ? 'In crate' : 'Add to crate'}

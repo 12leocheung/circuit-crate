@@ -25,6 +25,7 @@ import {
   Radio,
   RotateCcw,
   Search,
+  ShoppingBag,
   Sparkles,
   Stamp,
   Waves,
@@ -42,13 +43,17 @@ import {
 import {
   AUDITION_REFILL_AMOUNT,
   AUDITION_REFILL_COST,
+  AUDITION_REFILL_MAX,
+  CHEST_DROP_DAILY_CAP,
   PACK_ORDERS,
-  PAID_CRATE_COST,
   auditionAllowance,
   auditionsLeft,
+  chestsFoundToday,
+  chestsWaiting,
   freeCrateAvailable,
   isSoundRevealed,
   orderProgress,
+  refillsLeftToday,
   type OrderStep,
 } from '../lib/game';
 import { playSfx } from '../lib/sfx';
@@ -59,6 +64,7 @@ import {
   sourceLabel,
 } from '../lib/util';
 import { CrateArt } from './CrateArt';
+import { ChestArt } from './ChestArt';
 import { SoundCard } from './SoundCard';
 
 interface DigViewProps {
@@ -71,6 +77,7 @@ interface DigViewProps {
   onOpenCrate: () => void;
   onBuyAuditions: () => void;
   onGoCrate: () => void;
+  onGoShop: () => void;
   onDismissOnboarding: () => void;
 }
 
@@ -136,6 +143,7 @@ export function DigView({
   onOpenCrate,
   onBuyAuditions,
   onGoCrate,
+  onGoShop,
   onDismissOnboarding,
 }: DigViewProps) {
   const [filters, setFilters] = useState<FilterValues>(DEFAULT_FILTERS);
@@ -173,10 +181,12 @@ export function DigView({
   const today = dayKey(now);
   const freeCrate = freeCrateAvailable(profile, today) && profile.lastCrateDay !== today;
   const countdown = formatCountdown(msUntilNextMidnight(now));
-  const canAffordExtra = profile.shards >= PAID_CRATE_COST;
   const auditions = auditionsLeft(profile);
   const allowance = auditionAllowance(profile);
-  const canBuyAuditions = profile.shards >= AUDITION_REFILL_COST;
+  const refillsLeft = refillsLeftToday(profile);
+  const canBuyAuditions = profile.shards >= AUDITION_REFILL_COST && refillsLeft > 0;
+  const chestsFound = chestsFoundToday(profile);
+  const waiting = chestsWaiting(profile);
   const order = orderProgress(profile);
 
   const isDefault =
@@ -265,8 +275,8 @@ export function DigView({
             Find your next <span className="hl">signature sound.</span>
           </h1>
           <p>
-            Dig through {LIBRARY_LABEL} free sounds. Each new sound costs 1 audition to hear.
-            Save the keepers to your crate and fill pack orders along the way.
+            Dig through {LIBRARY_LABEL} free sounds. Each new sound costs 1 audition to hear and
+            can drop a chest. Save the keepers and spend your shards in the Shop.
           </p>
         </div>
 
@@ -275,18 +285,12 @@ export function DigView({
           <div className="daily-crate-copy">
             <span className="kicker"><Gift size={14} /> DAILY MYSTERY CRATE</span>
             <h2>
-              {freeCrate
-                ? 'One free sound. Already revealed.'
-                : canAffordExtra
-                  ? 'Open one more crate?'
-                  : 'Today’s crate is open.'}
+              {freeCrate ? 'One free sound. Already revealed.' : 'More crates in the Shop.'}
             </h2>
             <p>
               {freeCrate
                 ? 'A random sound from the library. No audition needed.'
-                : canAffordExtra
-                  ? `A random sound from the library. Already revealed. Costs ${PAID_CRATE_COST} shards.`
-                  : `Come back tomorrow for a free crate. Next free crate in ${countdown}.`}
+                : `Next free crate in ${countdown}. Crates, chests and boosts live in the Shop.`}
             </p>
           </div>
           <div className="daily-crate-art" aria-hidden="true">
@@ -301,11 +305,10 @@ export function DigView({
               <button
                 type="button"
                 className="btn btn-ink daily-crate-btn"
-                onClick={onOpenCrate}
-                disabled={!canAffordExtra}
-                title={canAffordExtra ? 'Open an extra Mystery Crate' : 'You need 25 shards for another crate'}
+                onClick={onGoShop}
+                title="Open the Shop for crates, chests and boosts"
               >
-                <Gift size={18} /> Open another crate <span className="cost"><Gem size={13} /> {PAID_CRATE_COST}</span>
+                <ShoppingBag size={18} /> Visit the Shop <ArrowRight size={16} />
               </button>
             )}
           </div>
@@ -326,11 +329,29 @@ export function DigView({
               <span key={index} className={index < auditions ? 'is-full' : ''} />
             ))}
           </div>
+          <div className="audition-chest">
+            <ChestArt
+              tier={profile.goldenCharm ? 'golden' : 'standard'}
+              className="audition-chest-art"
+            />
+            <span className="audition-chest-copy">
+              {chestsFound >= CHEST_DROP_DAILY_CAP
+                ? `All ${CHEST_DROP_DAILY_CAP} chests found today.`
+                : profile.goldenCharm
+                  ? `Golden Charm ready: next chest is Golden (${chestsFound}/${CHEST_DROP_DAILY_CAP} today).`
+                  : `New auditions can drop a chest (${chestsFound}/${CHEST_DROP_DAILY_CAP} today).`}
+            </span>
+            {waiting > 0 && (
+              <button type="button" className="text-btn audition-chest-link" onClick={onGoShop}>
+                {waiting} waiting <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
           <div className="audition-foot">
             <p className="audition-copy">
               {auditions > 0
                 ? '1 audition per new sound. Replays are free.'
-                : `Out of auditions. Free refill in ${countdown}.`}
+                : `Out of auditions. Free refill in ${countdown}. Buy more in the Shop.`}
             </p>
             <button
               type="button"
@@ -338,12 +359,14 @@ export function DigView({
               onClick={onBuyAuditions}
               disabled={!canBuyAuditions}
               title={
-                canBuyAuditions
-                  ? `Trade ${AUDITION_REFILL_COST} shards for ${AUDITION_REFILL_AMOUNT} more auditions today`
-                  : `You need ${AUDITION_REFILL_COST} shards. You have ${profile.shards}.`
+                refillsLeft === 0
+                  ? 'Daily limit reached. Refills return tomorrow.'
+                  : canBuyAuditions
+                    ? `Trade ${AUDITION_REFILL_COST} shards for ${AUDITION_REFILL_AMOUNT} more auditions today (${refillsLeft} of ${AUDITION_REFILL_MAX} refills left)`
+                    : `You need ${AUDITION_REFILL_COST} shards. You have ${profile.shards}.`
               }
             >
-              <Gem size={13} /> +{AUDITION_REFILL_AMOUNT} for {AUDITION_REFILL_COST} shards
+              <Gem size={13} /> {refillsLeft === 0 ? 'Refills used up' : `+${AUDITION_REFILL_AMOUNT} for ${AUDITION_REFILL_COST} shards`}
             </button>
           </div>
         </div>
@@ -395,7 +418,7 @@ export function DigView({
           <span className="onboarding-icon"><Sparkles size={19} /></span>
           <div className="onboarding-copy">
             <strong>How it works</strong>
-            <span>Play a sealed sound (1 audition) → add the keepers to your crate → seal pack orders for rewards.</span>
+            <span>Play a sealed sound (1 audition) → add the keepers to your crate → seal pack orders → spend shards in the Shop.</span>
           </div>
           <button
             type="button"

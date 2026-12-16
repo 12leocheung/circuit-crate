@@ -1,5 +1,5 @@
-import type { LengthFilter, SearchFilters, Sound, SoundAltFile, SourceFilter, UserProfile } from './types';
-import { canExportWav, cleanTitle, mulberry32, hashString, slugify } from './util';
+import type { CrateKind, LengthFilter, SearchFilters, Sound, SoundAltFile, SourceFilter, UserProfile } from './types';
+import { canExportWav, cleanTitle, mulberry32, hashString, rarityFor, rarityRank, slugify } from './util';
 import { MAX_SAMPLE_SECONDS, crateFitError } from './game';
 
 export const API_BASE = 'https://api.openverse.org/v1/audio/';
@@ -232,12 +232,13 @@ export interface MysteryPick {
 }
 
 /**
- * Pick a real Freesound result for a Mystery Crate. Free daily crates are
- * deterministic for the day and user. Paid extra crates are random.
+ * Pick a real Freesound result for a crate. Daily crates are deterministic for
+ * the day and user. Extra crates are random. Rare crates only accept sounds
+ * whose collectible rarity is Rare, Epic or Legendary.
  */
 export async function fetchMysterySound(
   profile: UserProfile,
-  wantFree: boolean,
+  kind: CrateKind,
   day: string,
   signal?: AbortSignal,
 ): Promise<MysteryPick> {
@@ -245,7 +246,7 @@ export async function fetchMysterySound(
   const indices = Array.from({ length: count }, (_, i) => i);
   let baseSeed: number;
 
-  if (wantFree) {
+  if (kind === 'daily') {
     baseSeed = hashString(`crate:${day}:${profile.username.toLowerCase()}`);
     const start = baseSeed % count;
     const step = 1 + ((baseSeed >>> 9) % (count - 1));
@@ -261,7 +262,8 @@ export async function fetchMysterySound(
     }
   }
 
-  const attempts = Math.min(3, count);
+  const rareOnly = kind === 'rare';
+  const attempts = Math.min(rareOnly ? 7 : 3, count);
   for (let attempt = 0; attempt < attempts; attempt++) {
     const theme = MYSTERY_THEMES[indices[attempt]];
     const page = 1 + ((baseSeed + attempt * 7) % 3);
@@ -275,6 +277,10 @@ export async function fetchMysterySound(
     let pool = response.sounds.filter(
       (sound) => canExportWav(sound) && sound.durationSec > 0 && sound.durationSec <= MAX_SAMPLE_SECONDS + 0.25,
     );
+    if (rareOnly) {
+      pool = pool.filter((sound) => rarityRank(rarityFor(sound.id)) >= 2);
+      if (pool.length === 0) continue;
+    }
     const unseen = pool.filter((sound) => !profile.openedCrateIds.includes(sound.id));
     if (unseen.length > 0) pool = unseen;
     const fitting = pool.filter((sound) => !crateFitError(profile, sound));
@@ -285,7 +291,12 @@ export async function fetchMysterySound(
     const pick = pool[Math.floor(rng() * pool.length)];
     return { sound: pick, theme };
   }
-  throw new SearchError('empty', 'The crates came back empty. Try opening one again in a moment.');
+  throw new SearchError(
+    'empty',
+    rareOnly
+      ? 'The Rare Crate came back empty. Try again in a moment.'
+      : 'The crates came back empty. Try opening one again in a moment.',
+  );
 }
 
 export function packFileBase(packName: string): string {

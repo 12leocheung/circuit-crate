@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Sound, UserProfile, View } from './lib/types';
+import type { ChestTier, CrateKind, Sound, UserProfile, View } from './lib/types';
 import { logOut, restoreSession, saveProfileToStorage } from './lib/auth';
 import {
   fetchMysterySound,
@@ -10,9 +10,11 @@ import {
 import {
   AUDITION_REFILL_AMOUNT,
   AUDITION_REFILL_COST,
-  PAID_CRATE_COST,
+  CRATE_COSTS,
   freeCrateAvailable,
   todayQuests,
+  type AchievementDef,
+  type ChestReward,
 } from './lib/game';
 import { playSfx } from './lib/sfx';
 import { canExportWav, dayKey, rarityFor } from './lib/util';
@@ -26,10 +28,13 @@ import { MobileNav } from './components/MobileNav';
 import { PlayerBar } from './components/PlayerBar';
 import { DigView } from './components/DigView';
 import { CrateView } from './components/CrateView';
+import { ShopView } from './components/ShopView';
 import { QuestsView } from './components/QuestsView';
 import { ProfileView } from './components/ProfileView';
 import { Toasts } from './components/Toasts';
 import { CrateRevealModal, type RevealPhase } from './components/CrateRevealModal';
+import { ChestDropModal } from './components/ChestDropModal';
+import { ChestSlotModal } from './components/ChestSlotModal';
 import { LevelUpModal } from './components/LevelUpModal';
 import { LogoMark } from './components/Logo';
 
@@ -75,9 +80,23 @@ export default function App() {
 }
 
 interface CrateModalState {
+  kind: CrateKind;
   phase: RevealPhase;
   pick: MysteryPick | null;
-  wasFree: boolean;
+}
+
+interface ChestDropState {
+  tier: ChestTier;
+  charmUsed: boolean;
+}
+
+interface SlotState {
+  id: number;
+  tier: ChestTier;
+  reward: ChestReward;
+  unlocked: AchievementDef[];
+  leveledUp: boolean;
+  remaining: { standard: number; golden: number };
 }
 
 function GameApp({
@@ -102,9 +121,17 @@ function GameApp({
   const crateBusyRef = useRef(false);
   const revealTimerRef = useRef<number | null>(null);
 
+  const [chestDrop, setChestDrop] = useState<ChestDropState | null>(null);
+  const [slot, setSlot] = useState<SlotState | null>(null);
+  const slotIdRef = useRef(0);
+
   const player = useAudioPlayer({
     onStarted: (sound) => {
-      actions.previewStarted(sound);
+      const result = actions.previewStarted(sound);
+      const drop = result.info?.chestDrop;
+      if (drop) {
+        setChestDrop({ tier: drop, charmUsed: Boolean(result.info?.charmUsed) });
+      }
     },
     onListen: (seconds) => {
       actions.listenSeconds(seconds);
@@ -150,7 +177,7 @@ function GameApp({
       notify(
         'error',
         'Out of auditions',
-        `Each new sound costs 1 audition. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig, or come back tomorrow.`,
+        `Each new sound costs 1 audition. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig or the Shop, or come back tomorrow.`,
       );
       playSfx('error', uiSoundsRef.current);
       return;
@@ -190,30 +217,35 @@ function GameApp({
     }
   }
 
-  async function handleOpenCrate() {
+  async function handleOpenCrate(kind?: CrateKind) {
     if (crateBusyRef.current) return;
     const today = dayKey();
-    const wantFree = freeCrateAvailable(game.profile, today);
-    if (!wantFree && game.profile.shards < PAID_CRATE_COST) {
-      notify('error', 'Not enough shards', `Extra crates cost ${PAID_CRATE_COST} shards. Earn more from quests, saves and badges.`);
+    let chosen: CrateKind = kind ?? (freeCrateAvailable(game.profile, today) ? 'daily' : 'extra');
+    if (chosen === 'daily' && !freeCrateAvailable(game.profile, today)) chosen = 'extra';
+    const cost = CRATE_COSTS[chosen];
+    if (game.profile.shards < cost) {
+      notify(
+        'error',
+        'Not enough shards',
+        `${chosen === 'rare' ? 'A Rare Crate costs' : 'A Mystery Crate costs'} ${cost} shards. Earn more from saves, quests, chests and pack orders.`,
+      );
       playSfx('error', uiSoundsRef.current);
       return;
     }
 
     crateBusyRef.current = true;
-    setCrate({ phase: 'fetching', pick: null, wasFree: wantFree });
+    setCrate({ kind: chosen, phase: 'fetching', pick: null });
     playSfx('open', uiSoundsRef.current);
 
     try {
-      const pick = await fetchMysterySound(game.profile, wantFree, today);
-      const result = actions.openMystery(pick.sound, wantFree);
+      const pick = await fetchMysterySound(game.profile, chosen, today);
+      const result = actions.openMystery(pick.sound, chosen);
       if (result.error) {
         crateBusyRef.current = false;
         setCrate(null);
         return;
       }
-      const actualFree = result.info?.wasFree ?? wantFree;
-      setCrate({ phase: 'shaking', pick, wasFree: actualFree });
+      setCrate({ kind: chosen, phase: 'shaking', pick });
 
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       const delay = reduced ? 250 : 1150;
@@ -235,12 +267,43 @@ function GameApp({
     }
   }
 
+  function handleOpenChest(tier: ChestTier) {
+    const result = actions.openChest(tier);
+    if (result.error) return;
+    const reward = result.info?.chestReward;
+    if (!reward) return;
+    setChestDrop(null);
+    slotIdRef.current += 1;
+    setSlot({
+      id: slotIdRef.current,
+      tier,
+      reward,
+      unlocked: result.unlocked,
+      leveledUp: result.levels.length > 0,
+      remaining: { ...result.next.chests },
+    });
+  }
+
+  function handleNextChest() {
+    if (!slot) return;
+    const nextTier: ChestTier =
+      slot.remaining.standard > 0 ? 'standard' : slot.remaining.golden > 0 ? 'golden' : 'standard';
+    handleOpenChest(nextTier);
+  }
+
+  function handleCollectSlot() {
+    const leveled = Boolean(slot?.leveledUp);
+    setSlot(null);
+    if (leveled) playSfx('levelup', uiSoundsRef.current);
+  }
+
   const cratePick = crate?.pick ?? null;
   const cratePickSaved = cratePick ? profile.crate.some((item) => item.id === cratePick.sound.id) : false;
   const cratePickPlaying = Boolean(cratePick && player.current?.id === cratePick.sound.id && player.isPlaying);
-  const showLevelUp = !crate && !exportOpen && game.levelUps.length > 0;
+  const showLevelUp = !crate && !exportOpen && !slot && !chestDrop && game.levelUps.length > 0;
   const currentInCrate = Boolean(player.current && profile.crate.some((item) => item.id === player.current?.id));
   const currentDownloading = Boolean(player.current && downloading[player.current.id]);
+  const chestCount = profile.chests.standard + profile.chests.golden;
 
   return (
     <div className="app-shell">
@@ -260,6 +323,7 @@ function GameApp({
           profile={profile}
           level={level}
           onOpenProfile={() => handleNavigate('profile')}
+          onOpenShop={() => handleNavigate('shop')}
           onToggleSounds={() => actions.toggleUiSounds()}
         />
 
@@ -272,11 +336,14 @@ function GameApp({
               onPlay={handlePlay}
               onSave={handleSave}
               onDownload={handleDownload}
-              onOpenCrate={handleOpenCrate}
+              onOpenCrate={() => {
+                void handleOpenCrate();
+              }}
               onBuyAuditions={() => {
                 actions.buyAuditions();
               }}
               onGoCrate={() => handleNavigate('crate')}
+              onGoShop={() => handleNavigate('shop')}
               onDismissOnboarding={() => actions.dismissOnboarding()}
             />
           )}
@@ -291,6 +358,17 @@ function GameApp({
               onPlay={handlePlay}
               onDownload={handleDownload}
               onExportOpenChange={setExportOpen}
+            />
+          )}
+          {view === 'shop' && (
+            <ShopView
+              profile={profile}
+              actions={actions}
+              onOpenChest={handleOpenChest}
+              onBuyCrate={(kind) => {
+                void handleOpenCrate(kind);
+              }}
+              onGoDig={() => handleNavigate('dig')}
             />
           )}
           {view === 'quests' && (
@@ -324,6 +402,7 @@ function GameApp({
         view={view}
         claimableQuests={claimableQuests}
         crateCount={profile.crate.length}
+        chestCount={chestCount}
         onNavigate={handleNavigate}
       />
 
@@ -331,9 +410,9 @@ function GameApp({
 
       {crate && (
         <CrateRevealModal
+          kind={crate.kind}
           phase={crate.phase}
           pick={crate.pick}
-          wasFree={crate.wasFree}
           shards={profile.shards}
           saved={cratePickSaved}
           isPlaying={cratePickPlaying}
@@ -345,8 +424,32 @@ function GameApp({
             if (cratePick) actions.save(cratePick.sound);
           }}
           onOpenAnother={() => {
-            void handleOpenCrate();
+            void handleOpenCrate(crate.kind === 'rare' ? 'rare' : 'extra');
           }}
+        />
+      )}
+
+      {chestDrop && !slot && !crate && (
+        <ChestDropModal
+          tier={chestDrop.tier}
+          charmUsed={chestDrop.charmUsed}
+          remaining={chestCount}
+          uiSounds={profile.uiSounds}
+          onOpen={() => handleOpenChest(chestDrop.tier)}
+          onLater={() => setChestDrop(null)}
+        />
+      )}
+
+      {slot && (
+        <ChestSlotModal
+          key={slot.id}
+          tier={slot.tier}
+          reward={slot.reward}
+          unlocked={slot.unlocked}
+          remaining={slot.remaining}
+          uiSounds={profile.uiSounds}
+          onCollect={handleCollectSlot}
+          onNext={handleNextChest}
         />
       )}
 

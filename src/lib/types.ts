@@ -16,7 +16,7 @@ export type SourceFilter = 'freesound' | 'all' | 'wikimedia_audio' | 'jamendo';
 
 export type LengthFilter = 'any' | 'shortest' | 'short' | 'medium' | 'long';
 
-export type View = 'dig' | 'crate' | 'quests' | 'profile';
+export type View = 'dig' | 'crate' | 'shop' | 'quests' | 'profile';
 
 export type SfxName =
   | 'click'
@@ -28,7 +28,21 @@ export type SfxName =
   | 'achievement'
   | 'levelup'
   | 'quest'
-  | 'error';
+  | 'error'
+  | 'chest'
+  | 'tick'
+  | 'jackpot';
+
+export type ChestTier = 'standard' | 'golden';
+
+export interface ChestStacks {
+  standard: number;
+  golden: number;
+}
+
+export type CrateKind = 'daily' | 'extra' | 'rare';
+
+export type FlairId = 'lucky-digger' | 'crate-mogul' | 'neon-legend';
 
 export interface SoundAltFile {
   url: string;
@@ -86,8 +100,14 @@ export interface DailyState {
   bonusClaimed: boolean;
   /** Auditions spent on new sounds today. */
   auditionsUsed: number;
-  /** Extra auditions bought with shards today. */
+  /** Extra auditions bought with shards or won from chests today. */
   auditionBonus: number;
+  /** Paid audition refills bought today (capped per day). */
+  refillsBought: number;
+  /** Dig chests dropped today (capped per day). */
+  chestsFound: number;
+  /** Dry auditions since the last chest drop. Raises the chance, then resets. */
+  chestPity: number;
 }
 
 export interface SealedOrder {
@@ -101,6 +121,7 @@ export interface UserStats {
   downloads: number;
   exports: number;
   cratesOpened: number;
+  chestsOpened: number;
   questsDone: number;
   totalSaved: number;
   listenSeconds: number;
@@ -124,11 +145,20 @@ export interface UserProfile {
   heard: string[];
   downloadedIds: string[];
   openedCrateIds: string[];
+  /** Sounds that have already paid a save reward once. */
+  rewardedSaveIds: string[];
   achievements: string[];
   uiSounds: boolean;
   onboardingDismissed: boolean;
   orderTier: number;
   sealedOrders: SealedOrder[];
+  /** Chests found in the dig, waiting to be opened. */
+  chests: ChestStacks;
+  /** A Golden Charm turns the next dig chest into a Golden Chest. */
+  goldenCharm: boolean;
+  /** Shop titles the player owns. */
+  flairOwned: FlairId[];
+  flairActive: FlairId | null;
   stats: UserStats;
   daily: DailyState;
 }
