@@ -16,6 +16,7 @@ import {
   ACHIEVEMENTS,
   DAILY_SWEEP_SHARDS,
   DAILY_SWEEP_XP,
+  STREAK_MILESTONES,
   achievementProgress,
   todayQuests,
 } from '../lib/game';
@@ -60,6 +61,7 @@ export function QuestsView({ profile, actions, onGoDig }: QuestsViewProps) {
   const allComplete = completeCount === quests.length;
   const week = buildWeekStrip(profile.streak);
   const unlockedCount = profile.achievements.length;
+  const paidMilestones = profile.streakMilestones ?? [];
 
   return (
     <section className="quests-view">
@@ -93,7 +95,17 @@ export function QuestsView({ profile, actions, onGoDig }: QuestsViewProps) {
               </div>
             ))}
           </div>
-          <small>Open the app on consecutive days to grow it. Miss a day and it starts again at 1.</small>
+          <div className="streak-rewards" aria-label="Streak rewards">
+            {STREAK_MILESTONES.map((milestone) => {
+              const claimed = paidMilestones.includes(milestone.day);
+              return (
+                <span key={milestone.day} className={`streak-reward ${claimed ? 'is-done' : ''}`}>
+                  {claimed && <Check size={11} />} Day {milestone.day}: {milestone.label}
+                </span>
+              );
+            })}
+          </div>
+          <small>Open the app on consecutive days to grow it. Rewards land at day 3, 7 and 14. Miss a day and the streak starts again at 1.</small>
         </div>
       </div>
 

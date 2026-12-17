@@ -42,7 +42,7 @@ export interface ChestStacks {
 
 export type CrateKind = 'daily' | 'extra' | 'rare';
 
-export type FlairId = 'lucky-digger' | 'crate-mogul' | 'neon-legend';
+export type FlairId = 'lucky-digger' | 'crate-mogul' | 'neon-legend' | 'club-legend';
 
 export interface SoundAltFile {
   url: string;
@@ -108,6 +108,8 @@ export interface DailyState {
   chestsFound: number;
   /** Dry auditions since the last chest drop. Raises the chance, then resets. */
   chestPity: number;
+  /** The free daily Lucky Spin in the Shop has been used today. */
+  spinUsed: boolean;
 }
 
 export interface SealedOrder {
@@ -127,6 +129,8 @@ export interface UserStats {
   listenSeconds: number;
   wavExports: number;
   savedVibes: VibeId[];
+  /** Shards spent in the Shop, all-time. Drives Crate Club tiers. */
+  shardsSpent: number;
 }
 
 export interface UserProfile {
@@ -159,6 +163,10 @@ export interface UserProfile {
   /** Shop titles the player owns. */
   flairOwned: FlairId[];
   flairActive: FlairId | null;
+  /** Highest Crate Club tier reached by spending shards. */
+  clubTier: number;
+  /** Streak milestones already paid in the current streak run. */
+  streakMilestones: number[];
   stats: UserStats;
   daily: DailyState;
 }

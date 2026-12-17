@@ -9,12 +9,12 @@ import {
 } from './lib/api';
 import {
   AUDITION_REFILL_AMOUNT,
-  AUDITION_REFILL_COST,
-  CRATE_COSTS,
+  cratePrice,
   freeCrateAvailable,
   todayQuests,
   type AchievementDef,
   type ChestReward,
+  type SpinReward,
 } from './lib/game';
 import { playSfx } from './lib/sfx';
 import { canExportWav, dayKey, rarityFor } from './lib/util';
@@ -35,6 +35,7 @@ import { Toasts } from './components/Toasts';
 import { CrateRevealModal, type RevealPhase } from './components/CrateRevealModal';
 import { ChestDropModal } from './components/ChestDropModal';
 import { ChestSlotModal } from './components/ChestSlotModal';
+import { SpinModal } from './components/SpinModal';
 import { LevelUpModal } from './components/LevelUpModal';
 import { LogoMark } from './components/Logo';
 
@@ -99,6 +100,11 @@ interface SlotState {
   remaining: { standard: number; golden: number };
 }
 
+interface SpinState {
+  id: number;
+  reward: SpinReward;
+}
+
 function GameApp({
   initialProfile,
   isNew,
@@ -124,6 +130,8 @@ function GameApp({
   const [chestDrop, setChestDrop] = useState<ChestDropState | null>(null);
   const [slot, setSlot] = useState<SlotState | null>(null);
   const slotIdRef = useRef(0);
+  const [spin, setSpin] = useState<SpinState | null>(null);
+  const spinIdRef = useRef(0);
 
   const player = useAudioPlayer({
     onStarted: (sound) => {
@@ -177,7 +185,7 @@ function GameApp({
       notify(
         'error',
         'Out of auditions',
-        `Each new sound costs 1 audition. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig or the Shop, or come back tomorrow.`,
+        `Each new sound costs 1 audition. Trade shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig or the Shop, or come back tomorrow.`,
       );
       playSfx('error', uiSoundsRef.current);
       return;
@@ -222,7 +230,7 @@ function GameApp({
     const today = dayKey();
     let chosen: CrateKind = kind ?? (freeCrateAvailable(game.profile, today) ? 'daily' : 'extra');
     if (chosen === 'daily' && !freeCrateAvailable(game.profile, today)) chosen = 'extra';
-    const cost = CRATE_COSTS[chosen];
+    const cost = cratePrice(chosen, today);
     if (game.profile.shards < cost) {
       notify(
         'error',
@@ -297,10 +305,28 @@ function GameApp({
     if (leveled) playSfx('levelup', uiSoundsRef.current);
   }
 
+  function handleSpin() {
+    const result = actions.spin();
+    if (result.error) return;
+    const reward = result.info?.spinReward;
+    if (!reward) return;
+    spinIdRef.current += 1;
+    setSpin({ id: spinIdRef.current, reward });
+  }
+
+  function handleSpinCollect() {
+    setSpin(null);
+  }
+
+  function handleSpinOpenChest(tier: ChestTier) {
+    setSpin(null);
+    handleOpenChest(tier);
+  }
+
   const cratePick = crate?.pick ?? null;
   const cratePickSaved = cratePick ? profile.crate.some((item) => item.id === cratePick.sound.id) : false;
   const cratePickPlaying = Boolean(cratePick && player.current?.id === cratePick.sound.id && player.isPlaying);
-  const showLevelUp = !crate && !exportOpen && !slot && !chestDrop && game.levelUps.length > 0;
+  const showLevelUp = !crate && !exportOpen && !slot && !chestDrop && !spin && game.levelUps.length > 0;
   const currentInCrate = Boolean(player.current && profile.crate.some((item) => item.id === player.current?.id));
   const currentDownloading = Boolean(player.current && downloading[player.current.id]);
   const chestCount = profile.chests.standard + profile.chests.golden;
@@ -368,6 +394,7 @@ function GameApp({
               onBuyCrate={(kind) => {
                 void handleOpenCrate(kind);
               }}
+              onSpin={handleSpin}
               onGoDig={() => handleNavigate('dig')}
             />
           )}
@@ -416,6 +443,7 @@ function GameApp({
           shards={profile.shards}
           saved={cratePickSaved}
           isPlaying={cratePickPlaying}
+          anotherCost={cratePrice(crate.kind === 'rare' ? 'rare' : 'extra', dayKey())}
           onClose={() => setCrate(null)}
           onPlay={() => {
             if (cratePick) handlePlay(cratePick.sound);
@@ -429,7 +457,7 @@ function GameApp({
         />
       )}
 
-      {chestDrop && !slot && !crate && (
+      {chestDrop && !slot && !crate && !spin && (
         <ChestDropModal
           tier={chestDrop.tier}
           charmUsed={chestDrop.charmUsed}
@@ -450,6 +478,16 @@ function GameApp({
           uiSounds={profile.uiSounds}
           onCollect={handleCollectSlot}
           onNext={handleNextChest}
+        />
+      )}
+
+      {spin && (
+        <SpinModal
+          key={spin.id}
+          reward={spin.reward}
+          uiSounds={profile.uiSounds}
+          onCollect={handleSpinCollect}
+          onOpenChest={handleSpinOpenChest}
         />
       )}
 

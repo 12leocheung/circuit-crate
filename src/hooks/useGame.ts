@@ -198,6 +198,14 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
         setLevelUps((previous) => [...previous, ...result.levels]);
       }
 
+      const clubUps = result.info?.clubTiers ?? [];
+      if (clubUps.length > 0) {
+        for (const def of clubUps) {
+          pushToast('badge', `Crate Club tier ${def.tier}: ${def.name}!`, def.detail);
+        }
+        if (result.levels.length === 0 && result.unlocked.length === 0) celebrate('medium');
+      }
+
       if (!options.silentStreak && result.streak?.changed) {
         if (result.streak.increased) {
           pushToast('streak', `Day ${result.streak.streak} dig streak`, 'Welcome back. Keep the chain going.');
@@ -218,14 +226,23 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
   useEffect(() => {
     if (mountedRef.current) return;
     mountedRef.current = true;
-    commitRef.current((current) => Game.touchStreak(current, dayKey()), { silentRewards: true });
-    const interval = window.setInterval(() => {
-      if (profileRef.current.daily.day !== dayKey()) {
-        commitRef.current((current) => Game.touchStreak(current, dayKey()), { silentRewards: true });
+    const applyStreak = () => {
+      const result = commitRef.current((current) => Game.touchStreak(current, dayKey()), { silentRewards: true });
+      if (result.info?.streakReward) {
+        pushToast(
+          'streak',
+          `Day ${result.info.streakDay ?? result.streak?.streak ?? 0} streak reward!`,
+          `${result.info.streakReward} added to your stash.`,
+        );
+        celebrate('medium');
       }
+    };
+    applyStreak();
+    const interval = window.setInterval(() => {
+      if (profileRef.current.daily.day !== dayKey()) applyStreak();
     }, 30_000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [pushToast]);
 
   const dismissLevelUp = useCallback(() => {
     setLevelUps((previous) => previous.slice(1));
@@ -278,13 +295,24 @@ export function useGame(initialProfile: UserProfile, persist: (profile: UserProf
         notify(
           'info',
           `+${Game.AUDITION_REFILL_AMOUNT} auditions`,
-          `${Game.AUDITION_REFILL_COST} shards spent. ${left} of ${Game.AUDITION_REFILL_MAX} refills left today.`,
+          `${result.info?.cost ?? Game.AUDITION_REFILL_COST} shards spent. ${left} of ${Game.refillLimit(result.next)} refills left today.`,
         );
       }
       return result;
     },
+    spin(): Game.CommitResult {
+      return commit((current) => Game.luckySpin(current, dayKey()), { silentRewards: true, silentSfx: true });
+    },
+    buyChest(tier: ChestTier): Game.CommitResult {
+      const result = commit((current) => Game.buyChest(current, tier, dayKey()), { silentRewards: true });
+      if (!result.error) {
+        const name = tier === 'golden' ? 'Golden Chest' : 'Standard Chest';
+        notify('info', `${name} ready`, 'Open it in the chest shelf in the Shop.');
+      }
+      return result;
+    },
     buyGoldenCharm(): Game.CommitResult {
-      const result = commit((current) => Game.buyGoldenCharm(current), { silentRewards: true });
+      const result = commit((current) => Game.buyGoldenCharm(current, dayKey()), { silentRewards: true });
       if (!result.error) {
         notify('info', 'Golden Charm ready', 'Your next chest found in Dig will be a Golden Chest.');
       }

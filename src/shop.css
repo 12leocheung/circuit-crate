@@ -655,3 +655,236 @@ button.stat-chip:hover { border-color: var(--line-strong); background: rgba(244,
   .slot-cell svg { width: 30px; height: 30px; }
   .slot-actions .btn { flex: 1 1 100%; }
 }
+
+/* ==========================================================================
+   Daily deal, Lucky Spin, Crate Club, streak rewards
+   ========================================================================== */
+
+.shop-daily-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.shop-feature-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: #13161e;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.shop-deal-card {
+  border-color: rgba(200, 255, 61, 0.28);
+  background:
+    radial-gradient(340px 180px at 100% 0%, rgba(200, 255, 61, 0.12), transparent 70%),
+    #13161e;
+}
+.shop-spin-card {
+  border-color: rgba(255, 209, 102, 0.3);
+  background:
+    radial-gradient(340px 180px at 100% 0%, rgba(255, 209, 102, 0.14), transparent 70%),
+    #13161e;
+}
+.shop-spin-card.is-used { border-color: var(--line); background: #13161e; }
+.shop-feature-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.shop-deal-card .kicker { color: var(--lime); }
+.shop-spin-card .kicker { color: #ffd166; }
+.shop-feature-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(23px, 2.6vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+.shop-feature-card p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.shop-feature-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: auto; padding-top: 4px; }
+.shop-feature-foot .btn { flex: 0 1 auto; }
+.shop-feature-foot small { color: var(--muted-2); font-size: 11.5px; line-height: 1.4; }
+.deal-price-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
+.deal-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #ffe3a1;
+}
+.deal-price svg { color: #ffd166; }
+.deal-was { color: var(--muted-2); font-size: 13px; text-decoration: line-through; }
+.deal-save {
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: rgba(200, 255, 61, 0.14);
+  border: 1px solid rgba(200, 255, 61, 0.34);
+  color: var(--lime);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.spin-mini { display: flex; gap: 7px; }
+.spin-mini-cell {
+  width: 58px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 239, 230, 0.1);
+  background: linear-gradient(180deg, #1d2330, #151a24);
+  box-shadow: inset 0 5px 12px rgba(0, 0, 0, 0.5);
+  animation: spinMiniBob 2.4s ease-in-out infinite;
+}
+.spin-mini-cell:nth-child(2) { animation-delay: 0.25s; }
+.spin-mini-cell:nth-child(3) { animation-delay: 0.5s; }
+.spin-mini-cell.is-gold { color: #ffd166; }
+.spin-mini-cell.is-orange { color: #ff9f43; }
+.spin-mini-cell.is-sky { color: #5fc8ff; }
+@keyframes spinMiniBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.club-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 19px 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(200, 255, 61, 0.22);
+  background:
+    radial-gradient(420px 200px at 0% 0%, rgba(200, 255, 61, 0.09), transparent 70%),
+    #13161e;
+  box-shadow: var(--shadow);
+}
+.club-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.club-head .kicker { color: var(--lime); }
+.club-head h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.6vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.club-progress { display: flex; flex-direction: column; gap: 6px; }
+.club-progress-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; color: #c9d6e4; font-size: 12.5px; font-weight: 600; }
+.club-progress-row span:last-child { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-weight: 600; }
+.club-meter {
+  height: 11px;
+  border-radius: 99px;
+  background: rgba(244, 239, 230, 0.06);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.club-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #c8ff3d, #ffd166);
+  transition: width 0.45s var(--ease);
+}
+.club-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.club-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: rgba(244, 239, 230, 0.03);
+}
+.club-step.is-done { border-color: rgba(200, 255, 61, 0.34); background: rgba(200, 255, 61, 0.07); }
+.club-step.is-done .club-step-top svg { color: var(--lime); flex-shrink: 0; }
+.club-step.is-next { border-color: rgba(255, 209, 102, 0.42); background: rgba(255, 209, 102, 0.07); }
+.club-step-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.club-step-top strong { font-size: 13px; font-weight: 700; line-height: 1.2; }
+.club-step-top small { font-family: var(--font-mono); font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.club-step-top small::after { content: ' shards'; font-size: 9.5px; }
+.club-step-reward { font-size: 11.5px; line-height: 1.35; color: #c9d6e4; }
+.club-note { margin: 0; color: var(--muted-2); font-size: 11.5px; line-height: 1.45; }
+
+.shop-chest-copy .shop-chest-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.shop-chest-copy .shop-chest-actions .btn { width: auto; flex: 1 1 110px; margin-top: 0; padding-left: 10px; padding-right: 10px; }
+.shop-price s { margin-left: 3px; color: var(--muted-2); font-weight: 500; text-decoration: line-through; }
+.shop-buy-btn .shop-price s { color: inherit; opacity: 0.7; }
+.shop-tag.is-lime { color: var(--lime); border-color: rgba(200, 255, 61, 0.3); background: rgba(200, 255, 61, 0.08); }
+
+.audition-chest-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.audition-chest-body .audition-chest-copy { flex: none; }
+.chest-chance-meter {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(95, 200, 255, 0.14);
+  overflow: hidden;
+}
+.chest-chance-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #5fc8ff, #c8ff3d);
+  transition: width 0.35s var(--ease);
+}
+
+.streak-rewards { display: flex; flex-wrap: wrap; gap: 6px; }
+.streak-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: rgba(244, 239, 230, 0.035);
+  color: #c4cad7;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.streak-reward.is-done { border-color: rgba(200, 255, 61, 0.32); background: rgba(200, 255, 61, 0.08); color: var(--lime); }
+
+.flair-club-legend {
+  color: #ffe3a1;
+  border-color: rgba(255, 209, 102, 0.5);
+  background: linear-gradient(135deg, rgba(255, 209, 102, 0.22), rgba(200, 255, 61, 0.14));
+}
+.slot-spin-icon {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: rgba(255, 209, 102, 0.12);
+  border: 1px solid rgba(255, 209, 102, 0.32);
+  color: #ffd166;
+  animation: chestBob 2.4s ease-in-out infinite;
+}
+.slot-cell-chest { color: #ff9f43; }
+.slot-cell-golden { color: #ffd166; }
+
+@media (max-width: 860px) {
+  .shop-daily-row { grid-template-columns: 1fr; }
+  .club-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .shop-feature-card { padding: 16px; }
+  .deal-price { font-size: 29px; }
+  .club-card { padding: 16px; }
+  .club-track { grid-template-columns: 1fr; }
+  .spin-mini-cell { width: 52px; height: 42px; }
+  .shop-chest-copy .shop-chest-actions .btn { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin-mini-cell, .slot-spin-icon { animation: none; }
+}

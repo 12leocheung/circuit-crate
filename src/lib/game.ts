@@ -62,6 +62,87 @@ export const CHEST_BASE_CHANCE = 0.1;
 export const CHEST_PITY_STEP = 0.03;
 export const CHEST_HARD_PITY = 14;
 export const CHEST_GOLDEN_CHANCE = 0.12;
+/** Shard price for buying a chest straight off the shelf. */
+export const CHEST_PRICES: Record<ChestTier, number> = { standard: 20, golden: 70 };
+
+/** Crate Club: spend shards to climb tiers and keep the perks. */
+export interface ClubTierDef {
+  tier: number;
+  name: string;
+  at: number;
+  reward: string;
+  detail: string;
+}
+
+export const CLUB_TIERS: ClubTierDef[] = [
+  { tier: 1, name: 'Regular', at: 60, reward: 'Standard Chest', detail: 'One Standard Chest lands in your shelf.' },
+  { tier: 2, name: 'Insider', at: 160, reward: 'Golden Chest', detail: 'One Golden Chest lands in your shelf.' },
+  { tier: 3, name: 'Patron', at: 360, reward: '+1 chest drop a day', detail: 'New auditions can now drop up to 4 chests a day.' },
+  { tier: 4, name: 'Club Legend', at: 750, reward: 'Club Legend title + extra refill', detail: 'The Club Legend title is yours. Refills go up to 3 a day.' },
+];
+
+/** Daily deal: one shop item is cheaper each local day. */
+export type DealKind = 'extra' | 'rare' | 'refill' | 'charm' | 'standard-chest' | 'golden-chest';
+
+export interface DealDef {
+  kind: DealKind;
+  name: string;
+  detail: string;
+  base: number;
+  price: number;
+}
+
+export const DEALS: DealDef[] = [
+  { kind: 'extra', name: 'Mystery Crate', detail: 'One random sound, already revealed.', base: PAID_CRATE_COST, price: 18 },
+  { kind: 'rare', name: 'Rare Crate', detail: 'One Rare, Epic or Legendary sound.', base: RARE_CRATE_COST, price: 64 },
+  { kind: 'refill', name: 'Audition Refill', detail: `+${AUDITION_REFILL_AMOUNT} auditions for today.`, base: AUDITION_REFILL_COST, price: 10 },
+  { kind: 'charm', name: 'Golden Charm', detail: 'Your next dig chest becomes Golden.', base: GOLDEN_CHARM_COST, price: 28 },
+  { kind: 'standard-chest', name: 'Standard Chest', detail: 'Spin the reels for shards, XP or auditions.', base: CHEST_PRICES.standard, price: 13 },
+  { kind: 'golden-chest', name: 'Golden Chest', detail: 'Bigger loot and a 150-shard jackpot.', base: CHEST_PRICES.golden, price: 48 },
+];
+
+export function dealForDay(day: string = dayKey()): DealDef {
+  return DEALS[hashString(`deal:${day}`) % DEALS.length];
+}
+
+export function cratePrice(kind: CrateKind, day: string = dayKey()): number {
+  if (kind === 'daily') return 0;
+  const deal = dealForDay(day);
+  if (kind === 'extra' && deal.kind === 'extra') return deal.price;
+  if (kind === 'rare' && deal.kind === 'rare') return deal.price;
+  return CRATE_COSTS[kind];
+}
+
+export function refillPrice(day: string = dayKey()): number {
+  const deal = dealForDay(day);
+  return deal.kind === 'refill' ? deal.price : AUDITION_REFILL_COST;
+}
+
+export function charmPrice(day: string = dayKey()): number {
+  const deal = dealForDay(day);
+  return deal.kind === 'charm' ? deal.price : GOLDEN_CHARM_COST;
+}
+
+export function chestPrice(tier: ChestTier, day: string = dayKey()): number {
+  const deal = dealForDay(day);
+  if (tier === 'standard' && deal.kind === 'standard-chest') return deal.price;
+  if (tier === 'golden' && deal.kind === 'golden-chest') return deal.price;
+  return CHEST_PRICES[tier];
+}
+
+/** Streak milestones pay once per streak run. */
+export interface StreakMilestone {
+  day: number;
+  shards?: number;
+  chest?: ChestTier;
+  label: string;
+}
+
+export const STREAK_MILESTONES: StreakMilestone[] = [
+  { day: 3, shards: 20, label: '+20 shards' },
+  { day: 7, chest: 'golden', label: 'Golden Chest' },
+  { day: 14, shards: 60, label: '+60 shards' },
+];
 
 export const XP_PREVIEW = 5;
 export const XP_SAVE_BASE = 12;
@@ -219,6 +300,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'chests-5', title: 'Chest hunter', description: 'Open 5 dig chests.',
     icon: 'gift', target: 5, xp: 20, shards: 20, metric: (p) => p.stats.chestsOpened,
+  },
+  {
+    id: 'club-1', title: 'Club regular', description: 'Reach Crate Club tier 1 in the Shop.',
+    icon: 'sparkles', target: 1, xp: 15, shards: 15, metric: (p) => p.clubTier || 0,
+  },
+  {
+    id: 'club-4', title: 'Club legend', description: 'Reach Crate Club tier 4 in the Shop.',
+    icon: 'crown', target: 4, xp: 40, shards: 40, metric: (p) => p.clubTier || 0,
   },
   {
     id: 'heard-10', title: 'Open ears', description: 'Discover 10 different sounds.',
@@ -399,34 +488,112 @@ export function rollChestReward(tier: ChestTier, rng: () => number = Math.random
   return { kind: last.kind, amount: last.amount, label: last.label, jackpot: last.jackpot };
 }
 
+export interface SpinReward {
+  kind: 'shards' | 'xp' | 'auditions' | 'chest';
+  amount: number;
+  label: string;
+  jackpot?: boolean;
+  chestTier?: ChestTier;
+}
+
+interface SpinRewardDef extends SpinReward {
+  weight: number;
+}
+
+const SPIN_REWARD_TABLE: SpinRewardDef[] = [
+  { kind: 'shards', amount: 5, label: '+5 shards', weight: 20 },
+  { kind: 'shards', amount: 10, label: '+10 shards', weight: 16 },
+  { kind: 'shards', amount: 20, label: '+20 shards', weight: 8 },
+  { kind: 'xp', amount: 15, label: '+15 XP', weight: 16 },
+  { kind: 'auditions', amount: 1, label: '+1 audition today', weight: 14 },
+  { kind: 'chest', amount: 1, label: 'Standard Chest', weight: 10, chestTier: 'standard' },
+  { kind: 'chest', amount: 1, label: 'Golden Chest', weight: 4, chestTier: 'golden' },
+  { kind: 'shards', amount: 50, label: 'JACKPOT · +50 shards', weight: 3, jackpot: true },
+];
+
+export function rollSpinReward(rng: () => number = Math.random): SpinReward {
+  const total = SPIN_REWARD_TABLE.reduce((sum, item) => sum + item.weight, 0);
+  let roll = rng() * total;
+  for (const item of SPIN_REWARD_TABLE) {
+    roll -= item.weight;
+    if (roll < 0) {
+      return { kind: item.kind, amount: item.amount, label: item.label, jackpot: item.jackpot, chestTier: item.chestTier };
+    }
+  }
+  const last = SPIN_REWARD_TABLE[SPIN_REWARD_TABLE.length - 1];
+  return { kind: last.kind, amount: last.amount, label: last.label, jackpot: last.jackpot, chestTier: last.chestTier };
+}
+
 export interface FlairDef {
   id: FlairId;
   name: string;
   blurb: string;
   price: number;
+  /** Club titles cannot be bought. They come with a Crate Club tier. */
+  clubOnly?: boolean;
 }
 
 export const FLAIRS: FlairDef[] = [
   { id: 'lucky-digger', name: 'Lucky Digger', blurb: 'For the ones who always find a chest.', price: 120 },
   { id: 'crate-mogul', name: 'Crate Mogul', blurb: 'Big spender. Bigger stash.', price: 240 },
   { id: 'neon-legend', name: 'Neon Legend', blurb: 'The rarest title in the shop window.', price: 400 },
+  { id: 'club-legend', name: 'Club Legend', blurb: 'A Crate Club tier 4 title. Not for sale.', price: 0, clubOnly: true },
 ];
 
 export function flairById(id: string): FlairDef | undefined {
   return FLAIRS.find((item) => item.id === id);
 }
 
+/** Crate Club tier reached at a given lifetime spend. */
+export function clubTierFor(shardsSpent: number): number {
+  let tier = 0;
+  for (const def of CLUB_TIERS) {
+    if (shardsSpent >= def.at) tier = def.tier;
+  }
+  return tier;
+}
+
+export interface ClubProgress {
+  tier: number;
+  current: ClubTierDef | null;
+  next: ClubTierDef | null;
+  spent: number;
+  into: number;
+  span: number;
+  ratio: number;
+}
+
+export function clubProgress(profile: Pick<UserProfile, 'clubTier' | 'stats'>): ClubProgress {
+  const spent = Math.max(0, Number(profile.stats?.shardsSpent) || 0);
+  const current = CLUB_TIERS.find((def) => def.tier === profile.clubTier) ?? null;
+  const next = CLUB_TIERS.find((def) => def.tier === profile.clubTier + 1) ?? null;
+  const floor = current ? current.at : 0;
+  const into = Math.max(0, spent - floor);
+  const span = next ? Math.max(1, next.at - floor) : 1;
+  return { tier: profile.clubTier, current, next, spent, into, span, ratio: next ? Math.min(1, into / span) : 1 };
+}
+
+/** New auditions can drop this many chests a day. Crate Club tier 3 adds one. */
+export function chestDropCap(profile: Pick<UserProfile, 'clubTier'>): number {
+  return CHEST_DROP_DAILY_CAP + ((profile.clubTier || 0) >= 3 ? 1 : 0);
+}
+
+/** Audition refills buyable per day. Crate Club tier 4 adds one. */
+export function refillLimit(profile: Pick<UserProfile, 'clubTier'>): number {
+  return AUDITION_REFILL_MAX + ((profile.clubTier || 0) >= 4 ? 1 : 0);
+}
+
 /** Chests found today out of the daily cap. */
-export function chestsFoundToday(profile: Pick<UserProfile, 'daily'>): number {
-  return Math.max(0, Math.min(CHEST_DROP_DAILY_CAP, profile.daily.chestsFound || 0));
+export function chestsFoundToday(profile: Pick<UserProfile, 'daily' | 'clubTier'>): number {
+  return Math.max(0, Math.min(chestDropCap(profile), profile.daily.chestsFound || 0));
 }
 
 export function chestsWaiting(profile: Pick<UserProfile, 'chests'>): number {
   return Math.max(0, profile.chests.standard || 0) + Math.max(0, profile.chests.golden || 0);
 }
 
-export function refillsLeftToday(profile: Pick<UserProfile, 'daily'>): number {
-  return Math.max(0, AUDITION_REFILL_MAX - Math.max(0, profile.daily.refillsBought || 0));
+export function refillsLeftToday(profile: Pick<UserProfile, 'daily' | 'clubTier'>): number {
+  return Math.max(0, refillLimit(profile) - Math.max(0, profile.daily.refillsBought || 0));
 }
 
 /* ------------------------------------------------------------------ */
@@ -450,6 +617,7 @@ function freshDaily(day: string): DailyState {
     refillsBought: 0,
     chestsFound: 0,
     chestPity: 0,
+    spinUsed: false,
   };
 }
 
@@ -481,6 +649,8 @@ export function createProfile(username: string, now: number = Date.now()): UserP
     goldenCharm: false,
     flairOwned: [],
     flairActive: null,
+    clubTier: 0,
+    streakMilestones: [],
     stats: {
       previews: 0,
       downloads: 0,
@@ -492,6 +662,7 @@ export function createProfile(username: string, now: number = Date.now()): UserP
       listenSeconds: 0,
       wavExports: 0,
       savedVibes: [],
+      shardsSpent: 0,
     },
     daily: freshDaily(day),
   };
@@ -504,6 +675,7 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
   const stats = { ...base.stats, ...(data.stats && typeof data.stats === 'object' ? data.stats : {}) };
   if (!Array.isArray(stats.savedVibes)) stats.savedVibes = [];
   if (!Number.isFinite(Number(stats.chestsOpened))) stats.chestsOpened = 0;
+  stats.shardsSpent = Number.isFinite(Number(stats.shardsSpent)) ? Math.max(0, Math.floor(Number(stats.shardsSpent))) : 0;
   const rawDaily = data.daily && typeof data.daily === 'object' ? data.daily : base.daily;
   const daily: DailyState = {
     ...base.daily,
@@ -516,6 +688,7 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     refillsBought: Number.isFinite(Number(rawDaily.refillsBought)) ? Math.max(0, Math.floor(Number(rawDaily.refillsBought))) : 0,
     chestsFound: Number.isFinite(Number(rawDaily.chestsFound)) ? Math.max(0, Math.floor(Number(rawDaily.chestsFound))) : 0,
     chestPity: Number.isFinite(Number(rawDaily.chestPity)) ? Math.max(0, Math.floor(Number(rawDaily.chestPity))) : 0,
+    spinUsed: rawDaily.spinUsed === true,
   };
   const sealedOrders: SealedOrder[] = Array.isArray(data.sealedOrders)
     ? data.sealedOrders.flatMap((item) => {
@@ -551,6 +724,11 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     typeof data.flairActive === 'string' && flairOwned.includes(data.flairActive as FlairId)
       ? (data.flairActive as FlairId)
       : null;
+  const rawClubTier = Math.floor(Number(data.clubTier));
+  const clubTier = Number.isFinite(rawClubTier) ? Math.max(0, Math.min(CLUB_TIERS.length, rawClubTier)) : 0;
+  const streakMilestones = Array.isArray(data.streakMilestones)
+    ? Array.from(new Set(data.streakMilestones.filter((value): value is number => typeof value === 'number' && Number.isFinite(value))))
+    : [];
   const profile: UserProfile = {
     ...base,
     ...data,
@@ -573,6 +751,8 @@ export function reviveProfile(raw: unknown, username: string): UserProfile {
     goldenCharm: data.goldenCharm === true,
     flairOwned,
     flairActive,
+    clubTier,
+    streakMilestones,
     achievements: Array.isArray(data.achievements) ? data.achievements : [],
     packName: typeof data.packName === 'string' && data.packName.trim() ? data.packName.slice(0, 32) : base.packName,
     stats,
@@ -658,6 +838,11 @@ export interface CommitResult {
     repeatSave?: boolean;
     crateKind?: CrateKind;
     flair?: FlairId;
+    spinReward?: SpinReward;
+    boughtChest?: ChestTier;
+    clubTiers?: ClubTierDef[];
+    streakReward?: string;
+    streakDay?: number;
   };
   streak?: { changed: boolean; increased: boolean; streak: number };
 }
@@ -713,6 +898,24 @@ function settle(
 
   absorbLevelUps();
 
+  // Crate Club: spending shards climbs tiers. Each tier pays once, on the way up.
+  const clubUps: ClubTierDef[] = [];
+  if (!Number.isFinite(next.stats.shardsSpent)) next.stats.shardsSpent = 0;
+  if (!Number.isFinite(next.clubTier)) next.clubTier = 0;
+  if (!next.chests) next.chests = { standard: 0, golden: 0 };
+  if (!Array.isArray(next.flairOwned)) next.flairOwned = [];
+  while (next.clubTier < CLUB_TIERS.length && next.stats.shardsSpent >= CLUB_TIERS[next.clubTier].at) {
+    const def = CLUB_TIERS[next.clubTier];
+    next.clubTier = def.tier;
+    if (def.tier === 1) next.chests.standard = Math.min(99, (next.chests.standard || 0) + 1);
+    if (def.tier === 2) next.chests.golden = Math.min(99, (next.chests.golden || 0) + 1);
+    if (def.tier === 4) {
+      if (!next.flairOwned.includes('club-legend')) next.flairOwned.push('club-legend');
+      next.flairActive = 'club-legend';
+    }
+    clubUps.push(def);
+  }
+
   // Unlock any badges whose condition is now met.
   const unlocked: AchievementDef[] = [];
   for (const def of ACHIEVEMENTS) {
@@ -728,7 +931,10 @@ function settle(
     absorbLevelUps();
   }
 
-  return { next, rewards, levels, unlocked, actionLabel, sfx, info: { ...info, bonusAwarded: info?.bonusAwarded } };
+  return {
+    next, rewards, levels, unlocked, actionLabel, sfx,
+    info: { ...info, bonusAwarded: info?.bonusAwarded, clubTiers: clubUps.length ? clubUps : undefined },
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -752,7 +958,7 @@ export function recordPreview(
     return fail(
       profile,
       'auditions',
-      `You are out of auditions for today. Trade ${AUDITION_REFILL_COST} shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig or the Shop, or come back tomorrow.`,
+      `You are out of auditions for today. Trade shards for +${AUDITION_REFILL_AMOUNT} auditions in Dig or the Shop, or come back tomorrow.`,
     );
   }
   let chestDrop: ChestTier | undefined;
@@ -760,7 +966,7 @@ export function recordPreview(
   if (costsAudition) {
     next.daily.auditionsUsed += 1;
     // Only new sounds can drop a chest, and only up to the daily cap.
-    if (next.daily.chestsFound < CHEST_DROP_DAILY_CAP) {
+    if (next.daily.chestsFound < chestDropCap(next)) {
       const chance = Math.min(0.6, CHEST_BASE_CHANCE + next.daily.chestPity * CHEST_PITY_STEP);
       const forced = next.daily.chestPity + 1 >= CHEST_HARD_PITY;
       if (forced || Math.random() < chance) {
@@ -925,22 +1131,47 @@ export function claimQuest(profile: UserProfile, questId: string, day: string = 
 export function touchStreak(profile: UserProfile, day: string = dayKey()): CommitResult {
   const next = structuredClone(profile);
   ensureDaily(next, day);
+  if (!Array.isArray(next.streakMilestones)) next.streakMilestones = [];
   let streak: CommitResult['streak'] = { changed: false, increased: false, streak: next.streak };
+  const rewards: RewardLine[] = [];
+  const paid: string[] = [];
   if (next.lastActiveDay !== day) {
     const continued = next.lastActiveDay === shiftDayKey(day, -1);
     next.streak = continued ? next.streak + 1 : 1;
+    if (!continued) next.streakMilestones = [];
     next.longestStreak = Math.max(next.longestStreak, next.streak);
     next.lastActiveDay = day;
     streak = { changed: true, increased: continued, streak: next.streak };
+    if (continued) {
+      for (const milestone of STREAK_MILESTONES) {
+        if (next.streak < milestone.day || next.streakMilestones.includes(milestone.day)) continue;
+        next.streakMilestones.push(milestone.day);
+        if (milestone.shards) {
+          rewards.push({ xp: 0, shards: milestone.shards, reason: `${milestone.day}-day streak bonus` });
+        }
+        if (milestone.chest) {
+          if (!next.chests) next.chests = { standard: 0, golden: 0 };
+          next.chests[milestone.chest] = Math.min(99, (next.chests[milestone.chest] || 0) + 1);
+        }
+        paid.push(`Day ${milestone.day}: ${milestone.label}`);
+      }
+    }
   }
-  return { ...settle(profile, next, [], '', undefined), streak };
+  const info = paid.length ? { streakReward: paid.join(' · '), streakDay: next.streak } : undefined;
+  return { ...settle(profile, next, rewards, '', undefined, info), streak };
+}
+
+/** Count shards spent in the Shop toward Crate Club progress. */
+function countSpend(profile: UserProfile, amount: number): void {
+  if (!Number.isFinite(profile.stats.shardsSpent)) profile.stats.shardsSpent = 0;
+  profile.stats.shardsSpent += Math.max(0, amount);
 }
 
 export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, kind: CrateKind = 'daily', day: string = dayKey()): CommitResult {
   const next = structuredClone(profile);
   ensureDaily(next, day);
   const isFree = kind === 'daily';
-  const cost = CRATE_COSTS[kind] ?? PAID_CRATE_COST;
+  const cost = cratePrice(kind, day);
   if (isFree && next.lastCrateDay === day) {
     return fail(profile, 'used', 'Today’s free crate is already open. Extra crates cost 25 shards in the Shop.');
   }
@@ -952,6 +1183,7 @@ export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, kind
     next.lastCrateDay = day;
   } else {
     next.shards -= cost;
+    countSpend(next, cost);
   }
   next.daily.crateOpened = true;
   next.stats.cratesOpened += 1;
@@ -972,21 +1204,24 @@ export function openMystery(profile: UserProfile, sound: Pick<Sound, 'id'>, kind
 export function buyAuditions(profile: UserProfile, day: string = dayKey()): CommitResult {
   const next = structuredClone(profile);
   ensureDaily(next, day);
-  if (next.daily.refillsBought >= AUDITION_REFILL_MAX) {
+  const cost = refillPrice(day);
+  const limit = refillLimit(next);
+  if (next.daily.refillsBought >= limit) {
     return fail(
       profile,
       'limit',
-      `Daily limit reached: you bought ${AUDITION_REFILL_MAX} audition refills today. They return tomorrow.`,
+      `Daily limit reached: you bought ${limit} audition refills today. They return tomorrow.`,
     );
   }
-  if (next.shards < AUDITION_REFILL_COST) {
-    return fail(profile, 'shards', `You need ${AUDITION_REFILL_COST} shards to trade for +${AUDITION_REFILL_AMOUNT} auditions.`);
+  if (next.shards < cost) {
+    return fail(profile, 'shards', `You need ${cost} shards to trade for +${AUDITION_REFILL_AMOUNT} auditions.`);
   }
-  next.shards -= AUDITION_REFILL_COST;
+  next.shards -= cost;
+  countSpend(next, cost);
   next.daily.refillsBought += 1;
   next.daily.auditionBonus += AUDITION_REFILL_AMOUNT;
   return settle(profile, next, [], '', 'reward', {
-    cost: AUDITION_REFILL_COST,
+    cost,
     auditionBonus: AUDITION_REFILL_AMOUNT,
   });
 }
@@ -1025,24 +1260,68 @@ export function openChest(
   });
 }
 
+/** The free daily Lucky Spin in the Shop. One spin per local day. */
+export function luckySpin(profile: UserProfile, day: string = dayKey(), rng: () => number = Math.random): CommitResult {
+  const next = structuredClone(profile);
+  ensureDaily(next, day);
+  if (next.daily.spinUsed) {
+    return fail(profile, 'used', 'Today’s free spin is used. A new free spin arrives tomorrow.');
+  }
+  next.daily.spinUsed = true;
+  const reward = rollSpinReward(rng);
+  const rewards: RewardLine[] = [];
+  if (reward.kind === 'shards') {
+    rewards.push({ xp: 0, shards: reward.amount, reason: reward.jackpot ? 'Lucky Spin jackpot' : 'Lucky Spin' });
+  } else if (reward.kind === 'xp') {
+    rewards.push({ xp: reward.amount, shards: 0, reason: 'Lucky Spin' });
+  } else if (reward.kind === 'auditions') {
+    next.daily.auditionBonus += reward.amount;
+  } else if (reward.kind === 'chest' && reward.chestTier) {
+    if (!next.chests) next.chests = { standard: 0, golden: 0 };
+    next.chests[reward.chestTier] = Math.min(99, (next.chests[reward.chestTier] || 0) + 1);
+  }
+  return settle(profile, next, rewards, 'Lucky Spin', undefined, { spinReward: reward });
+}
+
 /** Buy a Golden Charm: the next dig chest becomes a Golden Chest. */
-export function buyGoldenCharm(profile: UserProfile): CommitResult {
+export function buyGoldenCharm(profile: UserProfile, day: string = dayKey()): CommitResult {
   if (profile.goldenCharm) {
     return fail(profile, 'owned', 'You already have a Golden Charm ready. Your next dig chest will be Golden.');
   }
-  if (profile.shards < GOLDEN_CHARM_COST) {
-    return fail(profile, 'shards', `A Golden Charm costs ${GOLDEN_CHARM_COST} shards. You have ${profile.shards}.`);
+  const cost = charmPrice(day);
+  if (profile.shards < cost) {
+    return fail(profile, 'shards', `A Golden Charm costs ${cost} shards. You have ${profile.shards}.`);
   }
   const next = structuredClone(profile);
-  next.shards -= GOLDEN_CHARM_COST;
+  next.shards -= cost;
+  countSpend(next, cost);
   next.goldenCharm = true;
-  return settle(profile, next, [], '', 'reward', { cost: GOLDEN_CHARM_COST });
+  return settle(profile, next, [], '', 'reward', { cost });
+}
+
+/** Buy a chest straight from the shelf. The chest is added to your pile. */
+export function buyChest(profile: UserProfile, tier: ChestTier, day: string = dayKey()): CommitResult {
+  const price = chestPrice(tier, day);
+  const name = tier === 'golden' ? 'Golden Chest' : 'Standard Chest';
+  if (profile.shards < price) {
+    return fail(profile, 'shards', `A ${name} costs ${price} shards. You have ${profile.shards}.`);
+  }
+  const next = structuredClone(profile);
+  ensureDaily(next, day);
+  if (!next.chests) next.chests = { standard: 0, golden: 0 };
+  next.shards -= price;
+  countSpend(next, price);
+  next.chests[tier] = Math.min(99, (next.chests[tier] || 0) + 1);
+  return settle(profile, next, [], '', 'reward', { cost: price, boughtChest: tier });
 }
 
 /** Buy a shop title. It is worn straight away. */
 export function buyFlair(profile: UserProfile, flairId: FlairId): CommitResult {
   const def = flairById(flairId);
   if (!def) return fail(profile, 'missing', 'That title is not in the shop.');
+  if (def.clubOnly) {
+    return fail(profile, 'club', `${def.name} comes with Crate Club tier 4. Spend shards in the Shop to reach it.`);
+  }
   if (profile.flairOwned.includes(flairId)) {
     return fail(profile, 'owned', `You already own ${def.name}.`);
   }
@@ -1051,6 +1330,7 @@ export function buyFlair(profile: UserProfile, flairId: FlairId): CommitResult {
   }
   const next = structuredClone(profile);
   next.shards -= def.price;
+  countSpend(next, def.price);
   next.flairOwned = [...next.flairOwned, flairId];
   next.flairActive = flairId;
   return settle(profile, next, [], '', 'reward', { cost: def.price, flair: flairId });

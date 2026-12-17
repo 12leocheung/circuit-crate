@@ -42,17 +42,20 @@ import {
 } from '../lib/api';
 import {
   AUDITION_REFILL_AMOUNT,
-  AUDITION_REFILL_COST,
-  AUDITION_REFILL_MAX,
-  CHEST_DROP_DAILY_CAP,
+  CHEST_BASE_CHANCE,
+  CHEST_HARD_PITY,
+  CHEST_PITY_STEP,
   PACK_ORDERS,
   auditionAllowance,
   auditionsLeft,
+  chestDropCap,
   chestsFoundToday,
   chestsWaiting,
   freeCrateAvailable,
   isSoundRevealed,
   orderProgress,
+  refillLimit,
+  refillPrice,
   refillsLeftToday,
   type OrderStep,
 } from '../lib/game';
@@ -183,9 +186,18 @@ export function DigView({
   const countdown = formatCountdown(msUntilNextMidnight(now));
   const auditions = auditionsLeft(profile);
   const allowance = auditionAllowance(profile);
+  const refillCost = refillPrice(today);
+  const refillMax = refillLimit(profile);
   const refillsLeft = refillsLeftToday(profile);
-  const canBuyAuditions = profile.shards >= AUDITION_REFILL_COST && refillsLeft > 0;
+  const canBuyAuditions = profile.shards >= refillCost && refillsLeft > 0;
+  const chestCap = chestDropCap(profile);
   const chestsFound = chestsFoundToday(profile);
+  const chestCapped = chestsFound >= chestCap;
+  const chestPity = Math.max(0, profile.daily.chestPity || 0);
+  const chestGuaranteed = chestPity + 1 >= CHEST_HARD_PITY;
+  const chestChance = Math.round(Math.min(1, CHEST_BASE_CHANCE + chestPity * CHEST_PITY_STEP) * 100);
+  const chestUntil = Math.max(1, CHEST_HARD_PITY - chestPity);
+  const chestMeter = chestGuaranteed ? 100 : Math.round(Math.min(1, chestPity / (CHEST_HARD_PITY - 1)) * 100);
   const waiting = chestsWaiting(profile);
   const order = orderProgress(profile);
 
@@ -334,13 +346,30 @@ export function DigView({
               tier={profile.goldenCharm ? 'golden' : 'standard'}
               className="audition-chest-art"
             />
-            <span className="audition-chest-copy">
-              {chestsFound >= CHEST_DROP_DAILY_CAP
-                ? `All ${CHEST_DROP_DAILY_CAP} chests found today.`
-                : profile.goldenCharm
-                  ? `Golden Charm ready: next chest is Golden (${chestsFound}/${CHEST_DROP_DAILY_CAP} today).`
-                  : `New auditions can drop a chest (${chestsFound}/${CHEST_DROP_DAILY_CAP} today).`}
-            </span>
+            <div className="audition-chest-body">
+              <span className="audition-chest-copy">
+                {chestCapped
+                  ? `All ${chestCap} chests found today. More in the Shop, or back tomorrow.`
+                  : profile.goldenCharm
+                    ? `Golden Charm ready: next chest is Golden (${chestsFound}/${chestCap} today).`
+                    : chestGuaranteed
+                      ? `Next new sound drops a chest, guaranteed (${chestsFound}/${chestCap} today).`
+                      : `Chest chance ${chestChance}% · guaranteed in ${chestUntil} new ${chestUntil === 1 ? 'sound' : 'sounds'} · ${chestsFound}/${chestCap} today`}
+              </span>
+              {!chestCapped && (
+                <div
+                  className="chest-chance-meter"
+                  role="img"
+                  aria-label={
+                    chestGuaranteed
+                      ? 'Chest chance bar: guaranteed on the next new sound'
+                      : `Chest chance bar: ${chestChance} percent, guaranteed within ${chestUntil} new sounds`
+                  }
+                >
+                  <i style={{ width: `${chestMeter}%` }} />
+                </div>
+              )}
+            </div>
             {waiting > 0 && (
               <button type="button" className="text-btn audition-chest-link" onClick={onGoShop}>
                 {waiting} waiting <ArrowRight size={13} />
@@ -362,11 +391,11 @@ export function DigView({
                 refillsLeft === 0
                   ? 'Daily limit reached. Refills return tomorrow.'
                   : canBuyAuditions
-                    ? `Trade ${AUDITION_REFILL_COST} shards for ${AUDITION_REFILL_AMOUNT} more auditions today (${refillsLeft} of ${AUDITION_REFILL_MAX} refills left)`
-                    : `You need ${AUDITION_REFILL_COST} shards. You have ${profile.shards}.`
+                    ? `Trade ${refillCost} shards for ${AUDITION_REFILL_AMOUNT} more auditions today (${refillsLeft} of ${refillMax} refills left)`
+                    : `You need ${refillCost} shards. You have ${profile.shards}.`
               }
             >
-              <Gem size={13} /> {refillsLeft === 0 ? 'Refills used up' : `+${AUDITION_REFILL_AMOUNT} for ${AUDITION_REFILL_COST} shards`}
+              <Gem size={13} /> {refillsLeft === 0 ? 'Refills used up' : `+${AUDITION_REFILL_AMOUNT} for ${refillCost} shards`}
             </button>
           </div>
         </div>

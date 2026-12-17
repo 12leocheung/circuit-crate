@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import type { MysteryPick } from '../lib/api';
 import type { CrateKind } from '../lib/types';
-import { PAID_CRATE_COST, RARE_CRATE_COST } from '../lib/game';
 import {
   RARITY_META,
   VIBES,
@@ -38,6 +37,8 @@ interface CrateRevealModalProps {
   shards: number;
   saved: boolean;
   isPlaying: boolean;
+  /** Shard price for one more crate of the same kind today (includes any daily deal). */
+  anotherCost: number;
   onClose: () => void;
   onPlay: () => void;
   onSave: () => void;
@@ -51,6 +52,7 @@ export function CrateRevealModal({
   shards,
   saved,
   isPlaying,
+  anotherCost,
   onClose,
   onPlay,
   onSave,
@@ -95,7 +97,6 @@ export function CrateRevealModal({
   const vibe = vibeFor(sound);
   const VibeIcon = VIBE_ICONS[vibe];
   const wavReady = canExportWav(sound);
-  const anotherCost = isRare ? RARE_CRATE_COST : PAID_CRATE_COST;
   const canAffordAnother = shards >= anotherCost;
   const tags = sound.tags.slice(0, 4);
 
@@ -178,7 +179,7 @@ export function CrateRevealModal({
           </button>
           <small>
             {canAffordAnother
-              ? `${isRare ? 'Rare Crates' : 'Extra crates'} cost ${anotherCost} shards. No real money, ever.`
+              ? `${isRare ? 'Rare Crates' : 'Extra crates'} cost ${anotherCost} shards today. No real money, ever.`
               : `You have ${shards} ${shards === 1 ? 'shard' : 'shards'}. Earn more from quests, saves, chests and badges.`}
           </small>
         </div>
